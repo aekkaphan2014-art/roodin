@@ -43,7 +43,7 @@
   set(navigator, 'canShare', () => true);
   set(navigator, 'share', async o => {
     const f = o.files?.[0];
-    return f ? call('save', { name: f.name, text: await f.text() }) : call('share', { title: o.title || '', url: o.url || o.text || '' });
+    return f ? call('save', { name: f.name, text: await f.text() }) : call('share', { title: o.title || '', url: [o.text, o.url].filter(Boolean).join(' ') });
   });
   set(navigator, 'clipboard', { writeText: text => call('copy', { text }) });
 

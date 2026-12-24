@@ -87,9 +87,9 @@ public class AppTest {
     private void shot(String n) throws Exception { dev.executeShellCommand("screencap -p /sdcard/Download/roodin-" + n + ".png"); }
 
     private void addPlot() throws Exception {
-        tap("#view [data-a=tab][data-v=plots]");
-        tap("[data-a=add]");
-        js("document.querySelector('#pn').value='นาทดสอบ';document.querySelector('#addf').requestSubmit()");
+        tap("#view [data-a=first]");
+        until("document.querySelector('#addf')", 10);
+        js("(()=>{const s=(q,v)=>{const e=document.querySelector(q);e.value=v;for(const t of ['input','change'])e.dispatchEvent(new Event(t,{bubbles:true}))};s('#pn','นาทดสอบ');s('#pr','8');s('#pc','rice');document.querySelector('#addf').requestSubmit()})()");
         until("document.querySelector('[data-a=here]')", 10);
     }
 
@@ -173,7 +173,7 @@ public class AppTest {
         tap("[data-a=move]");
         tap("[data-a=mklink]");
         until("document.querySelector('#lk').value.startsWith('https://aekkaphan2014-art.github.io/roodin/?openExternalBrowser=1#d=')", 10);
-        tap("[data-a=backup]");
+        tap("#view [data-a=backup]");
         UiObject2 save = dev.wait(Until.findObject(By.text(Pattern.compile("(?i)save"))), 15000);
         if (save == null) shot("FAIL-save");
         assertNotNull(save);

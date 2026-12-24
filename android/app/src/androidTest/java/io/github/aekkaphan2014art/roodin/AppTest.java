@@ -140,6 +140,8 @@ public class AppTest {
         tap("[data-a=tex][data-v=sandyloam]");
         tap("[data-a=analyse]");
         until("JSON.parse(localStorage.roodin).plots[0].tests.length==1", 20);
+        until("document.querySelector('[data-a=seg]')", 10);
+        SystemClock.sleep(2600);
         shot("5-result");
         assertEquals("[false,6.5,28.4,27.3,true]", js("(t=>[!!t.demo,t.v.ph,+t.raw.m.toFixed(1),+t.raw.c.toFixed(1),t.photo.length>1000])(JSON.parse(localStorage.roodin).plots[0].tests[0])"));
     }
@@ -159,6 +161,8 @@ public class AppTest {
 
     @Test public void d_backupFileAndBackButton() throws Exception {
         addPlot();
+        /* คีย์บอร์ดจากช่องชื่อแปลงอาจยังปิดไม่เสร็จ และจะรับปุ่มย้อนกลับไปแทน */
+        SystemClock.sleep(2500);
         dev.pressBack();
         until("document.querySelector('[data-a=move]')", 10);
         tap("[data-a=move]");
@@ -177,5 +181,7 @@ public class AppTest {
         dev.pressBack();
         until("document.querySelector('#tabs [data-v=home]').getAttribute('aria-current')=='page'", 10);
         assertFalse("-1".equals(js("window.RooDinNative.thaiVoice()")));
+        dev.pressBack();
+        assertTrue("ย้อนกลับจากหน้าแรกแล้วแอปต้องปิด", dev.wait(Until.gone(By.pkg("io.github.aekkaphan2014art.roodin").depth(0)), 8000));
     }
 }

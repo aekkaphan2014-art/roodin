@@ -20,8 +20,10 @@ self.addEventListener("fetch", e => {
   if (q.method != "GET" || u.origin != location.origin) return;
 
   if (q.mode == "navigate") {
+    /* เปิดไฟล์อื่นตรง ๆ เช่น og.png ต้องไม่ถูกเก็บทับหน้าแอป */
+    if (!/\/(index\.html)?$/.test(u.pathname)) return;
     /* เปิดแอป: ขอรุ่นใหม่ก่อน แต่ถ้าเน็ตช้าเกิน 3 วินาทีหรือเซิร์ฟเวอร์มีปัญหา เปิดจากที่เก็บไว้ทันที */
-    const net = fetch(q).then(r => keep(PAGE, r));
+    const net = fetch(q).then(r => /html/.test(r.headers.get("content-type")) ? keep(PAGE, r) : r);
     e.waitUntil(net.catch(() => {}));
     e.respondWith((async () => {
       const old = await caches.match(PAGE);

@@ -25,13 +25,16 @@ async function open({ url = base, device = 'iPhone 13', sw = 'block', geo = true
   const p = await c.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message)); p.setDefaultTimeout(6000);
   if (init) await p.addInitScript(init);
   await p.goto(url); await p.waitForSelector('#tabs button');
-  const tap = async s => { await p.locator(s).first().click(); await p.waitForTimeout(60); };
+  /* แอปไม่รับการแตะแถบล่าง 0.6 วินาทีหลังบันทึกค่าดิน กันแตะรัว */
+  let sent = 0;
+  const tap = async s => { if (/#tabs/.test(s)) await p.waitForTimeout(Math.max(0, sent + 700 - Date.now())); await p.locator(s).first().click(); if (/#manf .btn/.test(s)) sent = Date.now(); await p.waitForTimeout(60); };
   const state = () => p.evaluate(() => JSON.parse(localStorage.roodin));
   const text = () => p.locator('#view').innerText();
   const plot = async (name = 'นาทดสอบ', rai = '8', ngan = '0', crop = 'rice') => { await tap('#tabs [data-v=plots]'); await tap('[data-a=add]'); await p.fill('#pn', name); await p.fill('#pr', rai); await p.selectOption('#pg', ngan); await p.selectOption('#pc', crop); await tap('#addf .btn'); };
   const soil = async (v = { ph: '5.1', om: '0.8', p: '4', k: '35' }, tex = 'sandyloam') => { await tap('.btn[data-a=manual]'); for (const k in v) await p.fill('#m-' + k, v[k]); await tap(`[data-a=mtex][data-v=${tex}]`); await tap('#manf .btn.g'); };
   return { c, p, tap, state, text, plot, soil, errors };
 }
+const day = 864e5, seeded = o => `if(!localStorage.roodin)localStorage.roodin=${JSON.stringify(JSON.stringify(o))}`;
 const T = {
   async 'จากหน้าแรกถึงสูตรปุ๋ยโดยไม่มีทางตัน'() {
     const t = await open(); await t.tap('[data-a=first]');
@@ -72,7 +75,7 @@ const T = {
     let s = await t.state(); assert.equal(s.plots.length, 1); assert.equal(s.plots[0].tests.length, 1); await t.tap('#demo button'); s = await t.state(); assert.equal(s.plots[0].tests.length, 1); assert.match(await t.text(), /แปลงจริง/); return t;
   },
   async 'ผลแล็บชนะค่าหัววัด แต่ค่าที่กรอกในครั้งนั้นชนะผลแล็บเก่า'() {
-    const day = 864e5, now = Date.now(), seed = { v: 1, m2: 1, sel: 'x', plots: [{ id: 'x', name: 'ไร่', rai: 5, crop: 'cassava', tex: 'loam', lab: { om: 2.4, p: 35, k: 120, t: now - 900 * day }, tests: [{ t: now - 2 * day, v: { ph: 5.8, n: 20, p: 4, k: 30, ec: 240, m: 30, c: 28 }, tex: 'loam', reps: 3 }] }] };
+    const now = Date.now(), seed = { v: 1, m2: 1, sel: 'x', plots: [{ id: 'x', name: 'ไร่', rai: 5, crop: 'cassava', tex: 'loam', lab: { om: 2.4, p: 35, k: 120, t: now - 900 * day }, tests: [{ t: now - 2 * day, v: { ph: 5.8, n: 20, p: 4, k: 30, ec: 240, m: 30, c: 28 }, tex: 'loam', reps: 3 }] }] };
     const t = await open({ init: `if(!localStorage.roodin)localStorage.roodin=${JSON.stringify(JSON.stringify(seed))}` });
     assert.doesNotMatch(await t.text(), /ขาด/); await t.tap('.btn[data-a=result]'); let x = await t.text(); assert.match(x, /N 4 P₂O₅ 2 K₂O 4/); assert.match(x, /เกิน 2 ปี/);
     await t.tap('[data-a=labin]'); assert.equal(await t.p.inputValue('#m-ph'), '5.8'); assert.equal(await t.p.inputValue('#m-om'), '2.4'); await t.p.fill('#m-om', ''); await t.p.fill('#m-p', '4'); await t.p.fill('#m-k', '25'); await t.tap('#manf .btn.g'); assert.match(await t.text(), /ขาด P K/);
@@ -81,7 +84,7 @@ const T = {
   async 'ความเค็ม แปลงหน่วยและใช้ตารางตามวิธีวัด'() {
     const t = await open(); await t.plot('ไร่เค็ม', '5', '0', 'corn'); const go = async (ec, u, m) => { await t.tap('#tabs [data-v=plots]'); await t.tap('.plot'); await t.tap('#tabs [data-a=test]'); await t.tap('.btn[data-a=manual]'); for (const [k, v] of Object.entries({ ph: '6.5', om: '2.5', p: '30', k: '120' })) await t.p.fill('#m-' + k, v); await t.tap('[data-a=mtex][data-v=loam]'); if (!await t.p.locator('#m-ec').isVisible()) await t.p.click('#ecd summary'); await t.p.fill('#m-ec', ec); await t.p.selectOption('#m-ecu', u); await t.p.selectOption('#m-ecm', m); const note = await t.p.locator('#ecs').innerText(); await t.tap('#manf .btn.g'); return [note, await t.text()]; };
     let [n, x] = await go('1.2', 'd', '5'); assert.match(n, /เค็มจัดมาก/); assert.match(x, /ดินเค็มจัดมาก/); assert.match(x, /1\.2 dS\/m/);
-    await t.tap('[data-a=seg][data-v=crop]'); assert.match(await t.text(), /ไม่ผ่าน ความเค็ม 1\.2 dS\/m เค็มจัดมาก/); await t.tap('[data-a=seg][data-v=fert]'); assert.match(await t.text(), /ล้างเกลือ/);
+    await t.tap('[data-a=seg][data-v=crop]'); assert.match(await t.text(), /ไม่ผ่าน ความเค็ม 1\.2 dS\/m แบบ 1:5 เทียบได้ราว ECe 9\.3/); await t.tap('[data-a=seg][data-v=fert]'); assert.match(await t.text(), /ล้างเกลือ/);
     [n, x] = await go('1200', 'u', '1'); assert.match(n, /เท่ากับ 1\.2 dS\/m จัดว่าไม่เค็ม/); assert.doesNotMatch(x, /ดินเค็ม/);
     [n, x] = await go('1.2', 'd', '2'); assert.match(n, /ยังบอกระดับไม่ได้/); assert.match(x, /ดูแนวโน้ม/); assert.match(x, /ถ้าวัดแบบ 1:5 จัดว่าเค็มจัดมาก ถ้าเป็น ECe จัดว่าไม่เค็ม/);
     [n, x] = await go('250', 'd', '1'); assert.match(n, /µS\/cm/); assert.ok(await t.p.locator('#manf').count()); return t;
@@ -123,6 +126,54 @@ const T = {
     const t = await open({ url: base + '#d=' + h, init: `if(!localStorage.roodin)localStorage.roodin=${JSON.stringify(JSON.stringify(mk({ mt: now - 1e6, spent: 900, lab: { om: .8, p: 4, k: 40, t: now - 2e6 } }, [now - 9e5])))}` }); await t.tap('[data-a=take]');
     const p = (await t.state()).plots[0]; assert.equal(p.tests.length, 2); assert.equal(p.lab?.om, .8); assert.equal(p.spent, 900); return t;
   },
+  async 'เปิดต่อจากรุ่นก่อน ผลแล็บที่เคยใส่ยังเห็นและใช้ได้ ค่าจำลองไม่ถูกใช้'() {
+    const now = Date.now(), old = { v: 1, m2: 1, sel: 'x', price: {}, plots: [{ id: 'x', name: 'นาผลแล็บ', rai: 8, crop: 'rice', lab: { om: .8, p: 4, k: 35, t: now - 5 * day }, tests: [] }, { id: 'y', name: 'ไร่จำลอง', rai: 5, crop: 'cane', tex: 'loam', tests: [{ t: now - day, v: { ph: 5.4, n: 20, p: 9, k: 52, ec: 260, m: 28, c: 27 }, tex: 'loam', demo: true, reps: 3 }] }] };
+    const t = await open({ init: seeded(old) }); assert.match(await t.text(), /มีผลแล็บแล้ว เหลือ pH กับเนื้อดิน/); await t.tap('.hero [data-a=manual]'); assert.equal(await t.p.inputValue('#m-om'), '0.8'); assert.equal(await t.p.inputValue('#m-k'), '35');
+    await t.p.fill('#m-ph', '5.6'); await t.tap('[data-a=mtex][data-v=loam]'); await t.tap('#manf .btn.g'); await t.tap('.btn[data-a=seg][data-v=fert]'); assert.match(await t.text(), /N 9 P₂O₅ 6 K₂O 6/); let p = (await t.state()).plots[0]; assert.equal(p.lab, undefined); assert.equal(p.tests[0].v.om, .8);
+    await t.tap('#tabs [data-v=plots]'); assert.match(await t.text(), /ไร่จำลอง[\s\S]*ยังไม่มีค่าดิน/); await t.tap('.plot[data-v=y]'); await t.tap('[data-a=result][data-i="0"]'); const x = await t.text(); assert.match(x, /ค่าจำลอง ไม่ใช่ดินจริง/); assert.doesNotMatch(x, /โดโลไมท์|สูตรปุ๋ย\n/); await t.tap('.btn[data-a=manual]'); assert.equal(await t.p.inputValue('#m-ph'), ''); return t;
+  },
+  async 'ผลแล็บที่ใหม่กว่าในข้อมูลรุ่นก่อน กดแก้ค่าแล้วเห็นตัวเลขเดียวกับที่ใช้'() {
+    const now = Date.now(), old = { v: 1, m2: 1, sel: 'x', price: {}, plots: [{ id: 'x', name: 'ไร่', rai: 5, crop: 'cassava', tex: 'loam', lab: { om: 2.4, p: 35, k: 120, t: now - day }, tests: [{ t: now - 9 * day, v: { ph: 5.8, om: .8, p: 4, k: 25 }, tex: 'loam', manual: 1 }] }] };
+    const t = await open({ init: seeded(old) }); await t.tap('.btn[data-a=result]'); assert.match(await t.text(), /N 4 P₂O₅ 2 K₂O 4/); await t.tap('[data-a=refill]'); assert.equal(await t.p.inputValue('#m-om'), '2.4'); await t.p.fill('#m-ph', '6'); await t.tap('#manf .btn.g'); await t.tap('.btn[data-a=seg][data-v=fert]'); assert.match(await t.text(), /N 4 P₂O₅ 2 K₂O 4/);
+    await t.tap('#tabs [data-a=test]'); await t.tap('[data-a=manual]'); await t.p.fill('#m-ph', '5.8'); for (const [k, v] of Object.entries({ om: '0.8', p: '4', k: '25', d: new Date(now - 40 * day).toLocaleDateString('sv') })) await t.p.fill('#m-' + k, v); await t.tap('#manf .btn.g'); await t.tap('.btn[data-a=seg][data-v=fert]'); assert.match(await t.text(), /N 16 P₂O₅ 8 K₂O 16/); return t;
+  },
+  async 'ผลแล็บที่เก็บดินก่อนชุดตรวจ ตัวเลขยังชนะระดับที่เลือก'() {
+    const t = await open(); await t.plot('ไร่มัน', '5', '0', 'cassava'); await t.tap('.btn[data-a=manual]'); await t.p.fill('#m-ph', '5.8'); for (const k of ['om', 'p', 'k']) await t.tap(`[data-a=lev][data-k=${k}][data-v="0"]`); await t.tap('[data-a=mtex][data-v=loam]'); await t.p.fill('#m-d', new Date(Date.now() - 30 * day).toLocaleDateString('sv')); await t.tap('#manf .btn.g');
+    await t.tap('.btn[data-a=seg][data-v=fert]'); assert.match(await t.text(), /อัตราจริงอาจเป็น N 16 P₂O₅ 4-8 K₂O 8-16/); await t.tap('#tabs [data-a=test]'); await t.tap('[data-a=manual]'); for (const [k, v] of Object.entries({ ph: '5.8', om: '2.4', p: '35', k: '120', d: new Date(Date.now() - 45 * day).toLocaleDateString('sv') })) await t.p.fill('#m-' + k, v); await t.tap('#manf .btn.g');
+    await t.tap('#tabs [data-v=home]'); await t.tap('.btn[data-a=result]'); assert.match(await t.text(), /N 4 P₂O₅ 2 K₂O 4/); return t;
+  },
+  async 'ค่าที่กรอกของแปลงหนึ่งไม่ไปอยู่ในอีกแปลง'() {
+    const t = await open(); await t.plot('นา ก'); await t.tap('#tabs [data-v=plots]'); await t.plot('ไร่ ข', '5', '0', 'cassava', 1); await t.tap('#tabs [data-v=plots]'); await t.tap('.plot'); await t.tap('.btn[data-a=manual]'); await t.p.fill('#m-ph', '5.1'); await t.p.fill('#m-om', '0.8'); await t.tap('.lnk[data-a=gen]'); await t.tap('#tabs [data-v=plots]'); await t.p.locator('.plot').nth(1).click(); await t.p.waitForTimeout(60);
+    for (let i = 0; i < 3; i++) { await t.p.goBack(); await t.p.waitForTimeout(80); } assert.match(await t.text(), /นา ก/); assert.equal(await t.p.inputValue('#m-ph'), '5.1'); await t.tap('[data-a=mtex][data-v=loam]'); await t.tap('#manf .btn.g'); const s = await t.state(); assert.deepEqual(s.plots.map(p => p.tests.length), [1, 0]); return t;
+  },
+  async 'รวมข้อมูลสองเครื่อง ค่าที่แก้แล้วไม่ย้อนกลับ และของที่ลบถามก่อนเอากลับ'() {
+    const now = Date.now(), one = (o, v, e) => ({ v: 1, m2: 1, sel: 'x', price: {}, plots: [{ id: 'x', name: 'ไร่', rai: 5, crop: 'cassava', tex: 'loam', mt: now - 9e6, tests: [{ t: now - 9 * day, v: { ph: 5.8, om: .8, k: 25, p: 40, ...v }, tex: 'loam', manual: 1, ...(e ? { e } : {}) }], ...o }] }), link = async t => { await t.tap('#tabs [data-v=more]'); await t.tap('[data-a=move]'); await t.tap('[data-a=mklink]'); await t.p.waitForSelector('#lk'); return (await t.p.inputValue('#lk')).split('#d=')[1]; };
+    const b = await open({ init: seeded(one({ rai: 5, spent: 500, at: { spent: now - 1000 }, mt: now - 1000 })) }), h = await link(b); await b.c.close();
+    const t = await open({ url: base + '#d=' + h, init: seeded(one({ rai: 8, at: { rai: now - 5e6 }, mt: now - 5e6 }, { p: 4 }, now - 5e6)) }); await t.tap('[data-a=take]'); let p = (await t.state()).plots[0]; assert.equal(p.tests[0].v.p, 4); assert.equal(p.rai, 8); assert.equal(p.spent, 500);
+    await t.tap('.plot'); await t.tap('[data-a=delp]'); await t.p.waitForTimeout(700); await t.tap('[data-a=delp][data-v="1"]'); assert.equal((await t.state()).plots.length, 0);
+    await t.tap('#tabs [data-v=more]'); await t.tap('[data-a=move]'); await t.p.fill('#inl', base + '#d=' + h); await t.p.locator('#inf button').click(); await t.p.waitForSelector('[data-a=take]'); assert.match(await t.text(), /แปลง 1 แปลงที่คุณเคยลบ/); await t.tap('[data-a=take][data-v="1"]'); assert.equal((await t.state()).plots.length, 1); return t;
+  },
+  async 'หน้าของรุ่นก่อนที่เปิดค้างอยู่ลบของใหม่ไม่ได้'() {
+    const t = await open(); await t.plot('แปลงแรก'); const stale = await t.p.evaluate(() => localStorage.roodin); await t.soil(); await t.tap('#tabs [data-v=plots]'); await t.plot('แปลงใหม่', '3', '0', 'veg', 1);
+    /* เปิดอยู่ทั้งสองหน้า */
+    const q = await t.c.newPage(); await q.goto(base + 'manifest.webmanifest'); await q.evaluate(s => { localStorage.roodin = s; }, stale); await t.p.waitForTimeout(400); let s = await t.state(); assert.deepEqual(s.plots.map(p => p.tests.length).sort(), [0, 1]);
+    /* หน้าใหม่ปิดไปแล้ว */
+    await t.p.goto('about:blank'); await q.evaluate(s => { localStorage.roodin = s; }, stale); await t.p.goto(base); await t.p.waitForSelector('#tabs button'); s = await t.state(); assert.deepEqual(s.plots.map(p => p.tests.length).sort(), [0, 1]); return t;
+  },
+  async 'ค่าที่วัดไว้ยังอยู่เมื่อหน้าถูกโหลดใหม่ และออกจากตัวอย่างกลางคันไม่มีค่าสุ่มในแปลงจริง'() {
+    const t = await open(); await t.plot('แปลงจริง'); await t.soil(); await t.tap('#tabs [data-a=test]'); await t.tap('[data-a=demo]'); await t.tap('.btn[data-a=step]'); for (let i = 0; i < 3; i++) { await t.tap('[data-a=read]'); await t.p.waitForFunction(n => /^pH/.test(document.querySelectorAll('.reps b')[n]?.innerText), i); }
+    await t.tap('.btn[data-a=step]'); await t.p.reload(); await t.p.waitForSelector('[data-a=analyse]'); await t.p.waitForTimeout(300); await t.tap('[data-a=analyse]'); await t.p.waitForTimeout(150); await t.tap('#demo button'); await t.p.waitForTimeout(1600); assert.equal((await t.state()).plots[0].tests.length, 1); assert.equal(await t.p.locator('#demo').isVisible(), false); return t;
+  },
+  async 'แตะปุ่มบันทึกรัวสองครั้งยังอยู่ที่หน้าผล และเปลี่ยนวันที่เป็นวันนี้ได้'() {
+    const t = await open(); await t.plot(); await t.tap('.btn[data-a=manual]'); await t.p.fill('#m-ph', '6'); await t.p.fill('#m-d', new Date(Date.now() - 4 * day).toLocaleDateString('sv')); await t.tap('[data-a=mtex][data-v=loam]'); await t.p.locator('#manf .btn.g').dblclick(); await t.p.waitForTimeout(100); assert.ok(await t.p.locator('[data-a=seg]').count()); assert.equal((await t.state()).plots[0].tests.length, 1);
+    await t.p.waitForTimeout(700); await t.tap('[data-a=refill]'); await t.p.fill('#m-d', await t.p.evaluate(() => new Date().toLocaleDateString('sv'))); await t.tap('#manf .btn.g'); assert.ok(Date.now() - (await t.state()).plots[0].tests[0].t < day); return t;
+  },
+  async 'ข้อความและเสียงบอกเงื่อนไขของสูตรครบ'() {
+    const t = await open({ init: () => { navigator.share = async o => { window.__sent = o.text; }; const y = { getVoices: () => [{ lang: 'th-TH' }], cancel() {}, speak: u => { window.__said = u.text; } }; Object.defineProperty(window, 'speechSynthesis', { value: y }); window.SpeechSynthesisUtterance = class { constructor(t) { this.text = t; } }; } });
+    await t.plot('ไร่อ้อย', '10', '0', 'cane'); await t.soil({ ph: '6.2', om: '0.6', p: '8', k: '50' }); await t.tap('.btn[data-a=seg][data-v=fert]'); await t.tap('#op-org'); await t.tap('#op-wet'); await t.tap('[data-a=send]'); await t.tap('[data-a=say]'); let [a, b] = await t.p.evaluate(() => [window.__sent, window.__said]);
+    for (const x of [a, b]) { assert.match(x, /ให้น้ำชลประทาน/); assert.match(x, /ใส่อินทรียวัตถุ 1,000/); } assert.match(b, /สูตร 0 0 60 จำนวน 10 กิโลกรัมต่อไร่/);
+    await t.tap('[data-a=fert][data-v=corn]'); await t.tap('[data-a=send]'); a = await t.p.evaluate(() => window.__sent); assert.match(a, /แปลงนี้ปลูกอ้อยปลูก แต่สูตรนี้สำหรับข้าวโพดเลี้ยงสัตว์/); return t;
+  },
   async 'ข้อความที่ส่งต่อมีสูตรปุ๋ย แต่ไม่มีพิกัด'() {
     const t = await open({ init: () => { navigator.share = async o => { window.__shared = o; }; } }); await t.plot(); await t.tap('[data-a=here]'); await t.p.waitForFunction(() => JSON.parse(localStorage.roodin).plots[0].lat);
     await t.soil(); await t.tap('[data-a=send]'); const m = (await t.p.evaluate(() => window.__shared)).text; assert.match(m, /18-46-0 13 กก\.\/ไร่ รวม 104\.3 กก\./); assert.match(m, /openExternalBrowser=1/); assert.doesNotMatch(m, /16\.65|103\.3/); return t;
@@ -142,7 +193,8 @@ const T = {
   async 'เปิดได้ตอนเน็ตช้า เน็ตหลุด และเซิร์ฟเวอร์มีปัญหา'() {
     const t = await open({ url: flaky, sw: 'allow' }); await t.p.waitForFunction(() => navigator.serviceWorker.controller); await t.p.waitForTimeout(300);
     for (const m of ['down', 'error', 'slow']) { net = m; const s = Date.now(); await t.p.reload(); await t.p.waitForSelector('#tabs button', { timeout: 6000 }); assert.ok(Date.now() - s < 5500, m); assert.ok(await t.p.evaluate(() => document.fonts.load('600 16px Anuphan', 'ดิน').then(x => x.length > 0)), m); }
-    net = 'ok'; return t;
+    /* เปิดรูปตรง ๆ แล้วหน้าแอปที่เก็บไว้ต้องไม่ถูกรูปทับ */
+    net = 'ok'; await t.p.goto(flaky + 'og.png'); await t.p.waitForTimeout(300); net = 'down'; await t.p.goto(flaky); await t.p.waitForSelector('#tabs button'); net = 'ok'; return t;
   },
 };
 const only = process.argv.slice(2), run = Object.entries(T).filter(([n]) => !only.length || only.some(o => n.includes(o)));

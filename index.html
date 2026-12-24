@@ -74,6 +74,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke
 .why{background:var(--panel);border-radius:14px;padding:12px 14px}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--panel);border-radius:14px;padding:4px}
 .seg button{min-height:46px;text-align:center;border-radius:11px;font-weight:600;color:var(--mut)}.seg button[aria-pressed=true]{background:var(--leaf);color:var(--on)}
+.bk{display:flex;align-items:center;gap:6px;min-height:48px;padding:max(4px,env(safe-area-inset-top,0px)) 20px 0 14px;font-weight:600;color:var(--leaf)}.bk svg{width:24px;height:24px}
 .head{display:grid;grid-template-columns:44px 1fr auto;gap:6px;align-items:center;padding:max(12px,env(safe-area-inset-top,0px)) 16px 8px 8px}
 .head button{width:44px;height:44px;display:grid;place-items:center}
 .steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 20px}.steps i{height:6px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--ok)}
@@ -383,9 +384,20 @@ function chart(){const h=$('#hist'),s=$('#scat');
 if(window.ResizeObserver){const ro=new ResizeObserver(chart);ro.observe($('#view'))}else addEventListener('resize',chart);
 
 const TABS=[['home','หน้าแรก',ic.home],['plots','แปลง',ic.field],['test','ตรวจดิน',ic.probe],['lab','ทดสอบ',ic.lab],['device','เครื่องวัด',ic.dev]];
-function draw(top){const v=$('#view'),y=v.scrollTop;v.innerHTML=U.res?V.result():V[U.tab]();v.scrollTop=top?0:y;
+/* ---------- ย้อนกลับ: ทุกหน้าที่เปิดถูกจำไว้ในประวัติของเบราว์เซอร์ ปุ่มย้อนกลับและการปัดของมือถือจึงพาไปหน้าก่อน ---------- */
+let cur={d:0,k:''},swap=0;
+const shot=()=>{const r=U.res&&plot(U.res.p),q=U.tab=='test'&&!U.res;if(q&&!U.run)U.run=Date.now();const o={tab:U.tab,plot:U.res?null:U.plot,res:r?{p:r.id,t:r.tests[U.res.i]?.t}:null,step:q?U.step:0,run:q?U.run:0};o.k=JSON.stringify(o);return o};
+function mark(y){const n=shot();if(U.tab=='test'&&!U.res&&U.step==4)return;if(n.k!=cur.k||swap)try{if(cur.k&&!swap){history.replaceState({...cur,y},'');n.d=cur.d+1;history.pushState(n,'','#'+U.tab)}else{n.d=cur.d;history.replaceState(n,'','#'+U.tab)}cur=n}catch(e){cur={...n,d:0}}swap=0;cur.seg=U.seg;cur.crop=U.crop}
+/* คืนหน้าจากประวัติ ถ้าหน้านั้นไม่มีแล้ว เช่น แปลงถูกลบหรือตรวจเสร็จแล้ว ตอบ false */
+function reopen(h){let i=-1;if(h.plot&&!S.plots.some(p=>p.id==h.plot))return false;if(h.res){const p=S.plots.find(p=>p.id==h.res.p);i=p?p.tests.findIndex(t=>t.t==h.res.t):-1;if(i<0)return false}if(h.tab=='test'&&!h.res&&h.run!=U.run||!V[h.tab])return false;
+ clearInterval(timer);window.speechSynthesis?.cancel();Object.assign(U,{tab:h.tab,plot:h.plot,res:h.res?{p:h.res.p,i}:null,add:0,del:0,wipe:0,rs:0,busy:0,deny:0,link:null,open:null,seg:h.seg||'soil',crop:h.crop||null});if(h.tab=='test')U.step=h.step;cur=h;draw(1);$('#view').scrollTop=h.y||0;return true}
+addEventListener('popstate',e=>{const h=e.state;if(!h?.k)return;
+ if(U.tab=='test'&&!U.res&&U.step==4){if(h.d<cur.d){history.forward();toast('กำลังวิเคราะห์ รอสักครู่')}else if(h.d>cur.d)history.back();return}
+ if(h.d==cur.d&&h.k==cur.k)return;if(h.k!=cur.k&&reopen(h))return;if(h.d>0)return history.back();cur={d:0,k:''};swap=1;go('home')});
+const bar=()=>!U.res&&!U.plot&&['plots','lab','device'].includes(U.tab)?`<button class="bk" data-a="back">${ic.back}ย้อนกลับ</button>`:'';
+function draw(top){const v=$('#view'),y=v.scrollTop;mark(y);v.innerHTML=bar()+(U.res?V.result():V[U.tab]());v.scrollTop=top?0:y;
  $('#tabs').hidden=U.tab=='test'&&!U.res;$('#tabs').innerHTML=TABS.map(t=>`<button class="${t[0]=='test'?'go':''}" data-a="${t[0]=='test'?'test':'tab'}" data-v="${t[0]=='test'?'':t[0]}" ${U.tab==t[0]?'aria-current="page"':''}>${t[0]=='test'?`<span>${t[2]}</span>`:t[2]}${t[1]}</button>`).join('');chart()}
-function go(tab){clearInterval(timer);window.speechSynthesis?.cancel();Object.assign(U,{tab,plot:null,res:null,add:0,del:0,wipe:0,rs:0,busy:0});if(tab!='test')U.live=null;try{history.replaceState(null,'','#'+tab)}catch(e){}draw(1)}
+function go(tab){clearInterval(timer);window.speechSynthesis?.cancel();Object.assign(U,{tab,plot:null,res:null,add:0,del:0,wipe:0,rs:0,busy:0});if(tab!='test')U.live=null;if(tab!='move')U.link=null;draw(1)}
 let tt;const toast=s=>{const t=$('#toast');t.textContent=s;t.className='on';clearTimeout(tt);tt=setTimeout(()=>t.className='',2200)};
 const avg=()=>{const o={};KEYS.forEach(k=>o[k]=U.reps.reduce((a,r)=>a+r[k],0)/U.reps.length);return o};
 const spread=()=>{const a=U.reps.map(r=>r.ph);return Math.max(...a)-Math.min(...a)>.6};
@@ -455,7 +467,7 @@ async function look(v){const base={color:U.rgb?colour(U.rgb):'',note:U.tex?'เ�
  catch(e){return base}}
 async function analyse(){U.step=4;U.an=0;draw(1);const nap=t=>new Promise(r=>setTimeout(r,t)),p=plot(S.sel),v=dev?.demo?avg():fix(avg());KEYS.forEach(k=>v[k]=+v[k].toFixed(P[k].d));await nap(600);U.an=1;draw();const ai=await look(v);U.an=2;draw();await nap(600);
  const tex=U.tex||ai.tex||p.tex;if(!tex){U.step=3;draw(1);return toast('ยังดูเนื้อดินจากภาพไม่ได้ เลือกเนื้อดินก่อน')}if(ai.by&&U.tex&&ai.tex!=U.tex)ai.note='ใช้เนื้อดินที่คุณเลือก ส่วน AI มองจากภาพว่า: '+ai.note;
- p.tests.push({t:Date.now(),v,raw:avg(),tex,ai,photo:U.photo,reps:3,gps:U.gps?.none?null:U.gps,demo:!!dev?.demo});p.tex=tex;if(U.gps&&!U.gps.none&&!dev?.demo){p.lat=U.gps.lat;p.lng=U.gps.lng}save();
+ p.tests.push({t:Date.now(),v,raw:avg(),tex,ai,photo:U.photo,reps:3,gps:U.gps?.none?null:U.gps,demo:!!dev?.demo});p.tex=tex;if(U.gps&&!U.gps.none&&!dev?.demo){p.lat=U.gps.lat;p.lng=U.gps.lng}U.run=0;save();
  if(U.tab!='test')return;Object.assign(U,{res:{p:p.id,i:p.tests.length-1},seg:'soil',crop:null,open:null,tab:'home',step:1});draw(1);toast('บันทึกผลตรวจแล้ว')}
 function say(){const p=plot(U.res.p),t=p.tests[U.res.i],c=U.crop||p.crop,ev=eff(p,t.v),m=full(ev)?mix(c,ev):null;if(!m)return toast('ใส่ผลวิเคราะห์ดินก่อน');const s=`${p.name} ${headline(t.v)} สำหรับ${CROPS[c].name} ใส่ปุ๋ยต่อไร่ดังนี้ `+[['18 46 0',m.d],[m.un.replace(/-/g,' '),m.u],['0 0 60',m.m]].filter(x=>x[1]>.05).map(x=>`สูตร ${x[0]} ${f(x[1],1)} กิโลกรัม`).join(' ')+' '+amend(ev,t.tex||p.tex,c).map(a=>a[0]).join(' และ ');
  const y=window.speechSynthesis;if(!y)return toast('เครื่องนี้ยังอ่านออกเสียงไม่ได้');const vo=y.getVoices().find(v=>/^th/i.test(v.lang));if(!vo&&y.getVoices().length)return toast('เครื่องนี้ไม่มีเสียงภาษาไทย ติดตั้งได้ในการตั้งค่าของโทรศัพท์');y.cancel();const u=new SpeechSynthesisUtterance(s);u.lang='th-TH';u.rate=.9;if(vo)u.voice=vo;y.speak(u)}
@@ -463,9 +475,9 @@ function csv(){const q=s=>`"${String(s).replace(/"/g,'""')}"`,o=['ประเ�
  navigator.clipboard.writeText(o.join('\n')).then(()=>toast('คัดลอกแล้ว วางใน Excel หรือ Google Sheets ได้เลย'),()=>toast('คัดลอกไม่สำเร็จ ลองกดอีกครั้ง'))}
 
 /* ---------- การกด ---------- */
-const A={tab:v=>go(v),test(v){if(v)S.sel=v;if(!S.plots.length){go('plots');U.add=1;draw();return toast('เพิ่มแปลงก่อน แล้วค่อยตรวจดิน')}Object.assign(U,{step:1,reps:[],photo:null,blob:null,rgb:null,fake:0,tex:null,gps:null,live:null});go('test')},
+const A={tab:v=>go(v),test(v){if(v)S.sel=v;if(!S.plots.length){go('plots');U.add=1;draw();return toast('เพิ่มแปลงก่อน แล้วค่อยตรวจดิน')}Object.assign(U,{run:Date.now(),step:1,reps:[],photo:null,blob:null,rgb:null,fake:0,tex:null,gps:null,live:null});go('test')},
 plot(v){v=plot(v).id;U.deny=0;U.plot=v;S.sel=v;U.tab='plots';U.res=null;U.del=0;save();draw(1)},
-back(){if(U.res){U.res=null;return draw(1)}if(U.tab=='test'){if(U.step==4)return;if(U.step=='m'){U.step=1;return draw(1)}if(U.step>1&&!U.busy){U.step--;return draw(1)}return go('home')}if(U.tab=='move')U.link=null;if(U.tab=='refs'||U.tab=='move')return go(U.tab=='move'?'plots':'home');U.plot=null;draw(1)},
+back(){if(U.tab=='test'&&!U.res&&U.step==4)return;if(cur.d>0)return history.back();swap=1;if(U.tab!='home'&&!U.res&&!U.plot&&U.tab!='test'&&U.tab!='refs'&&U.tab!='move')return go('home');if(U.res){U.res=null;return draw(1)}if(U.tab=='test'){if(U.step==4)return;if(U.step=='m'){U.step=1;return draw(1)}if(U.step>1&&!U.busy){U.step--;return draw(1)}return go('home')}if(U.tab=='move')U.link=null;if(U.tab=='refs'||U.tab=='move')return go(U.tab=='move'?'plots':'home');U.plot=null;draw(1)},
 labin(){U.plot=U.res.p;U.res=null;U.tab='plots';draw(1);$('#labf').scrollIntoView({block:'center'});$('#lab-om').focus({preventScroll:true})},dellab(){delete plot(U.plot).lab;save();draw();toast('ลบผลแล็บแล้ว')},
 open(v){const p=plot(S.sel);Object.assign(U,{res:{p:p.id,i:p.tests.length-1},seg:'soil',open:v,crop:null});draw(1);$(`[data-a=ex][data-v=${v}]`)?.scrollIntoView({block:'center'})},
 result(v,d){const p=plot(d.p||S.sel);Object.assign(U,{res:{p:p.id,i:d.i!=null?+d.i:p.tests.length-1},seg:v||'soil',open:null,crop:null});draw(1)},
@@ -478,7 +490,7 @@ async backup(){const n='roodin-'+new Date().toLocaleDateString('sv')+'.txt',F=ne
  const a=document.createElement('a');a.href=URL.createObjectURL(F);a.download=n;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4);toast('บันทึกไฟล์สำรองแล้ว')},
 take(){const d=U.inc;U.inc=null;if(S.sample)A.unseed();merge(d);U.link=null;go('plots');toast('รวมข้อมูลเข้าเครื่องนี้แล้ว')},drop(){U.inc=null;draw(1)},
 add(){U.add=1;draw();$('#pn').focus()},delp(){if(!U.del){U.del=1;return draw()}S.plots=S.plots.filter(p=>p.id!=U.plot);S.sel=S.plots[0]?.id;save();go('plots');toast('ลบแปลงแล้ว')},
-manual(){U.mf={};U.step='m';draw(1)},refill(){const p=plot(U.res.p),t=p.tests[U.res.i];S.sel=p.id;U.mf={ph:t.v.ph,om:t.v.om??'',p:t.v.p??'',k:t.v.k??'',ec:t.v.ec??'',tex:t.tex,edit:t.t};Object.entries(t.est||{}).forEach(([k,i])=>U.mf['l_'+k]=i);U.res=null;U.tab='test';U.step='m';draw(1)},
+manual(){U.mf={};U.step='m';draw(1)},refill(){const p=plot(U.res.p),t=p.tests[U.res.i];S.sel=p.id;U.mf={ph:t.v.ph,om:t.v.om??'',p:t.v.p??'',k:t.v.k??'',ec:t.v.ec??'',tex:t.tex,edit:t.t};Object.entries(t.est||{}).forEach(([k,i])=>U.mf['l_'+k]=i);U.res=null;U.run=Date.now();U.tab='test';U.step='m';draw(1)},
 lev(v,d){const l='l_'+d.k;if(U.mf[l]===+v){delete U.mf[l];U.mf[d.k]=''}else{U.mf[d.k]=REP[d.k][+v];U.mf[l]=+v}draw()},mtex(v){U.mf.tex=v;draw()},
 sel(v){S.sel=v;save();draw()},ble,demo(){dev={demo:1,name:'เครื่องจำลอง'};draw()},off(){try{dev.b?.gatt.disconnect()}catch(e){}dev=null;draw()},step(v){U.step=+v;draw(1);if(v==3)gps()},read,redo(){U.reps=[];draw(1)},fake(){setPhoto(fakeSoil(),1)},tex(v){U.tex=U.tex==v?null:v;draw()},analyse,skip(){U.ac?.abort()},say,csv,
 cal(v){U.cal=v;U.ans=[];draw()},delpair(v){S.cal[U.cal].splice(+v,1);save();draw()},rate(v,d){U.ans[+d.q]=+v;draw()},vote(){S.survey.push([...U.ans]);U.ans=[];save();draw();toast('บันทึกแบบประเมินแล้ว')},
@@ -490,7 +502,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&
 document.addEventListener('input',e=>{const m=/^m-(\w+)$/.exec(e.target.id);if(m){U.mf[m[1]]=e.target.value;delete U.mf['l_'+m[1]];e.target.closest('div')?.querySelectorAll('[data-a=lev]').forEach(b=>b.setAttribute('aria-pressed','false'))}});
 document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id=='inf'){unlink($('#inl').value).then(offer);return}if(e.target.id=='manf'){const m=U.mf,p=plot(S.sel),est={};['om','p','k'].forEach(k=>{if(m['l_'+k]!=null)est[k]=m['l_'+k]});
  const t={t:m.edit||Date.now(),v:{ph:+m.ph},tex:m.tex||p.tex,manual:1};if(!t.tex){toast('เลือกเนื้อดินก่อน');$('[data-a=mtex]').scrollIntoView({block:'center'});return}['om','p','k','ec'].forEach(k=>{if(m[k]!==''&&m[k]!=null)t.v[k]=+m[k]});if(Object.keys(est).length)t.est=est;
- let i=m.edit?p.tests.findIndex(x=>x.t==m.edit):-1;if(i<0)i=p.tests.push(t)-1;else p.tests[i]=t;p.tex=t.tex;save();Object.assign(U,{res:{p:p.id,i},seg:'soil',crop:null,open:null,tab:'home',step:1});draw(1);toast('บันทึกผลแล้ว')}
+ let i=m.edit?p.tests.findIndex(x=>x.t==m.edit):-1;if(i<0)i=p.tests.push(t)-1;else p.tests[i]=t;p.tex=t.tex;U.run=0;save();Object.assign(U,{res:{p:p.id,i},seg:'soil',crop:null,open:null,tab:'home',step:1});draw(1);toast('บันทึกผลแล้ว')}
  if(e.target.id=='addf'){const n=$('#pn').value.trim();if(!n)return;const p={id:'p'+Date.now(),name:n,rai:+$('#pr').value||1,crop:$('#pc').value,tests:[]};S.plots.push(p);S.sel=p.id;U.add=0;U.plot=p.id;save();draw(1);toast('เพิ่มแปลงแล้ว')}
  if(e.target.id=='geof'){const c=coord($('#geo').value);if(!c)toast('อ่านพิกัดไม่ได้ ตัวอย่างที่ใช้ได้ 16.65120, 103.29810');else pin(c,'ใส่พิกัดเอง')}
  if(e.target.id=='labf'){const q=plot(U.plot);q.lab={om:+$('#lab-om').value,p:+$('#lab-p').value,k:+$('#lab-k').value,t:Date.now()};save();if(q.tests.length){Object.assign(U,{res:{p:q.id,i:q.tests.length-1},seg:'fert',crop:null});draw(1)}else draw();toast('บันทึกแล้ว สูตรปุ๋ยใช้ผลแล็บนี้')}
@@ -501,9 +513,9 @@ document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(t.id=='in
  if(d.pair){const[i,j]=d.pair.split(',');if(t.value===''||(j=='1'&&+t.value<=0)){t.value=S.cal[U.cal][i][j];return}S.cal[U.cal][i][j]=+t.value;save();draw()}});
 $('#reqs').innerHTML=[['test','','วัดค่าจริง 7 ค่า วัดซ้ำจุดละ 3 ครั้ง','ข้อ 4.2 และ 7.2 เชื่อมต่อ Bluetooth ถ่ายภาพดิน จับพิกัด GPS'],['result','crop','แนะนำพืชที่เหมาะกับดิน','ข้อ 6.2 เทียบความต้องการธาตุอาหารของพืชเศรษฐกิจ'],['result','fert','สูตรปุ๋ยและการปรับปรุงดินเฉพาะแปลง','ข้อ 6 คิดเป็นกิโลกรัม กระสอบ และบาท'],['plot','a','ประวัติค่าดินรายแปลง','ข้อ 6 ดูแนวโน้มว่าดินดีขึ้นหรือแย่ลง'],['tab','lab','เทียบผลแล็บและความพึงพอใจ','ข้อ 5 และ 7.3 คำนวณค่าคลาดเคลื่อน r และสมการปรับแก้ให้'],['tab','refs','ข้อมูลอ้างอิงจากหน่วยงาน','ข้อ 6.2 เอกสารที่รองรับอัตราปุ๋ยและเกณฑ์ดิน']].map(r=>`<li><button data-a="${r[0]}" data-v="${r[1]}"><span><b>${r[2]}</b><span class="mut">${r[3]}</span></span>${ic.go}</button></li>`).join('');
 const route=()=>{const h=location.hash.slice(1);return V[h]&&h!='detail'&&h!='result'?h:'home'};
-const inbox=()=>{if(!location.hash.startsWith('#d='))return false;const h=location.hash;history.replaceState(null,'',location.pathname);unlink(h).then(offer);return true};
-addEventListener('hashchange',()=>{if(inbox())return;if(route()!=U.tab)go(route())});
-save();if(solo())navigator.storage?.persist?.().catch(()=>{});inbox();U.tab=route();if(U.tab=='test'&&!S.plots.length)U.tab='home';draw(1);
+const inbox=()=>{if(!location.hash.startsWith('#d='))return false;const h=location.hash;history.replaceState(history.state?.k?history.state:null,'',location.pathname);unlink(h).then(offer);return true};
+addEventListener('hashchange',()=>{if(history.state?.k||inbox())return;cur={d:cur.d+1,k:''};swap=1;go(route())});
+save();if(solo())navigator.storage?.persist?.().catch(()=>{});history.scrollRestoration='manual';const was=history.state;inbox();if(was?.k)cur={...was,k:''};if(!(was?.k&&reopen(was))){swap=1;U.tab=route();if(U.tab=='test')U.tab='home';draw(1)}
 }
 </script>
 <script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})</script>

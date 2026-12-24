@@ -53,18 +53,3 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'device-${{ matrix.api }}', path: android/out }
-  # เก็บผลไว้ใน release ฉบับร่างที่เห็นเฉพาะเจ้าของ repo เพื่อดาวน์โหลดไปเซ็น ไม่ได้เผยแพร่ให้คนทั่วไป
-  draft:
-    needs: [build, device]
-    if: always()
-    runs-on: ubuntu-24.04
-    permissions: { contents: write }
-    env:
-      GH_TOKEN: ${{ github.token }}
-      GH_REPO: ${{ github.repository }}
-    steps:
-      - uses: actions/download-artifact@v4
-        with: { path: dl }
-      - run: |
-          for d in dl/*/; do (cd "$d" && zip -qr "../$(basename "$d").zip" .); done
-          gh release create "ci-${{ github.run_id }}" --draft --title "ผลสร้างแอป ${{ github.run_id }}" --notes "ไฟล์ยังไม่เซ็น ใช้ภายในเท่านั้น" --target "${{ github.sha }}" dl/*.zip

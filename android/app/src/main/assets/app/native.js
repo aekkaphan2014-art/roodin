@@ -55,12 +55,6 @@
   });
   window.__rdSettings = () => call('settings');
 
-  /* ปุ่มย้อนกลับของเครื่อง: คืน true ถ้าหน้าเว็บจัดการแล้ว */
-  window.__rdBack = () => {
-    const b = document.querySelector('#view [data-a=back]');
-    if (b) { b.click(); return true; }
-    const h = document.querySelector('#tabs [data-v=home]');
-    if (h && h.getAttribute('aria-current') !== 'page') { h.click(); return true; }
-    return false;
-  };
+  /* ปุ่มย้อนกลับของเครื่อง: หน้าเว็บเก็บลำดับหน้าไว้ใน history.state.d ถ้าเป็น 0 คืออยู่หน้าแรกสุด ให้แอปปิด */
+  window.__rdBack = () => { if (!(history.state?.d > 0)) return false; history.back(); return true; };
 })();

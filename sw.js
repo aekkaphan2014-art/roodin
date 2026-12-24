@@ -11,7 +11,11 @@ self.addEventListener("activate", e => e.waitUntil(
 
 /* เก็บเฉพาะคำตอบที่สมบูรณ์ หน้า error จากเซิร์ฟเวอร์หรือ Wi-Fi ที่ให้ล็อกอินต้องไม่ทับแอปที่ใช้ได้อยู่ */
 const keep = async (key, r) => {
-  if (r.ok && !r.redirected && r.type == "basic") await (await caches.open(C)).put(key, r.clone());
+  if (r.ok && !r.redirected && r.type == "basic") {
+    const copy = r.clone();
+    /* ที่เก็บเต็ม: ยังต้องเปิดรุ่นใหม่จากเน็ตได้ */
+    try { await (await caches.open(C)).put(key, copy); } catch {}
+  }
   return r;
 };
 

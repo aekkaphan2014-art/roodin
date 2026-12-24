@@ -156,7 +156,12 @@ public class AppTest {
             else SystemClock.sleep(700);
         }
         shot("FAIL-camera");
-        throw new AssertionError("ถ่ายภาพไม่สำเร็จ");
+        java.io.ByteArrayOutputStream ui = new java.io.ByteArrayOutputStream();
+        dev.dumpWindowHierarchy(ui);
+        StringBuilder seen = new StringBuilder(dev.getCurrentPackageName());
+        java.util.regex.Matcher m = Pattern.compile("(?:text|resource-id|content-desc)=\"([^\"]+)\"").matcher(ui.toString("UTF-8"));
+        while (m.find()) seen.append(" | ").append(m.group(1));
+        throw new AssertionError("ถ่ายภาพไม่สำเร็จ หน้าจอตอนนั้น: " + seen);
     }
 
     @Test public void d_backupFileAndBackButton() throws Exception {

@@ -1,0 +1,152 @@
+/* ทดสอบเว็บรู้ดินบนจอมือถือจำลอง: node tests/web.mjs  (ต้องมี playwright กับ Chromium)
+   แต่ละข้อเปิดเบราว์เซอร์ใหม่ที่ไม่มีข้อมูลเดิม จึงไม่ขึ้นต่อกันและรันพร้อมกันได้ */
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { extname, join } from 'node:path';
+import assert from 'node:assert/strict';
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+
+const ROOT = new URL('..', import.meta.url).pathname;
+const MIME = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.png': 'image/png', '.woff2': 'font/woff2', '.webmanifest': 'application/manifest+json' };
+let net = 'ok'; /* ok | slow | down | error */
+const serve = mode => createServer(async (q, r) => {
+  const m = mode(); if (m == 'slow') await new Promise(x => setTimeout(x, 9000)); if (m == 'down') return q.socket.destroy();
+  if (m == 'error') { r.writeHead(503, { 'content-type': 'text/html' }); return r.end('<h1>503</h1>'); }
+  const p = new URL(q.url, 'http://x').pathname, f = join(ROOT, p.endsWith('/') ? p + 'index.html' : p);
+  try { const b = await readFile(f); r.writeHead(200, { 'content-type': MIME[extname(f)] || 'application/octet-stream' }); r.end(b); } catch { r.writeHead(404); r.end(); }
+});
+const port = s => new Promise(ok => s.listen(0, () => ok(s.address().port)));
+const A = serve(() => 'ok'), B = serve(() => net), base = `http://localhost:${await port(A)}/`, flaky = `http://localhost:${await port(B)}/`;
+const browser = await chromium.launch();
+
+async function open({ url = base, device = 'iPhone 13', sw = 'block', geo = true, init, ...o } = {}) {
+  const c = await browser.newContext({ ...devices[device], locale: 'th-TH', timezoneId: 'Asia/Bangkok', serviceWorkers: sw, geolocation: { latitude: 16.65, longitude: 103.3, accuracy: 9 }, permissions: geo ? ['geolocation'] : [], ...o });
+  const p = await c.newPage(), errors = []; p.on('pageerror', e => errors.push(e.message)); p.setDefaultTimeout(6000);
+  if (init) await p.addInitScript(init);
+  await p.goto(url); await p.waitForSelector('#tabs button');
+  const tap = async s => { await p.locator(s).first().click(); await p.waitForTimeout(60); };
+  const state = () => p.evaluate(() => JSON.parse(localStorage.roodin));
+  const text = () => p.locator('#view').innerText();
+  const plot = async (name = 'นาทดสอบ', rai = '8', ngan = '0', crop = 'rice') => { await tap('#tabs [data-v=plots]'); await tap('[data-a=add]'); await p.fill('#pn', name); await p.fill('#pr', rai); await p.selectOption('#pg', ngan); await p.selectOption('#pc', crop); await tap('#addf .btn'); };
+  const soil = async (v = { ph: '5.1', om: '0.8', p: '4', k: '35' }, tex = 'sandyloam') => { await tap('.btn[data-a=manual]'); for (const k in v) await p.fill('#m-' + k, v[k]); await tap(`[data-a=mtex][data-v=${tex}]`); await tap('#manf .btn.g'); };
+  return { c, p, tap, state, text, plot, soil, errors };
+}
+const T = {
+  async 'จากหน้าแรกถึงสูตรปุ๋ยโดยไม่มีทางตัน'() {
+    const t = await open(); await t.tap('[data-a=first]');
+    await t.p.fill('#pn', 'นาหลังวัด'); await t.p.fill('#pr', '8'); await t.p.selectOption('#pg', '1'); await t.p.selectOption('#pc', 'rice'); await t.tap('#addf .btn');
+    assert.match(await t.text(), /8 ไร่ 1 งาน/); await t.soil(); await t.tap('.btn[data-a=seg][data-v=fert]');
+    const x = await t.text(); assert.match(x, /N 9 P₂O₅ 6 K₂O 6/); assert.match(x, /107\.6 กก\./);
+    assert.equal((await t.state()).plots[0].rai, 8.25); return t;
+  },
+  async 'แก้แปลงแล้วสูตรคิดตามขนาดใหม่ และลบผลตรวจได้'() {
+    const t = await open(); await t.plot(); await t.soil(); await t.tap('#tabs [data-v=plots]'); await t.tap('.plot'); await t.tap('[data-a=edit]');
+    await t.p.fill('#pr', '2'); await t.p.selectOption('#pg', '2'); await t.p.selectOption('#pc', 'cassava'); await t.tap('#editf .btn');
+    let s = await t.state(); assert.equal(s.plots[0].rai, 2.5); assert.equal(s.plots[0].crop, 'cassava'); assert.equal(s.plots[0].tests.length, 1);
+    await t.tap('.goal[data-a=result]'); await t.p.locator('[data-a=delt]').dblclick(); await t.p.waitForTimeout(700); assert.equal((await t.state()).plots[0].tests.length, 1); if (!await t.p.locator('#ask').count()) { await t.tap('[data-a=delt]'); await t.p.waitForTimeout(700); } await t.tap('[data-a=delt][data-v="1"]');
+    assert.equal((await t.state()).plots[0].tests.length, 0); assert.match(await t.text(), /ขั้นต่อไป ใส่ค่าดิน/); return t;
+  },
+  async 'พิกัดมาถึงตอนกำลังพิมพ์ สิ่งที่พิมพ์ต้องไม่หาย'() {
+    const t = await open({ init: () => { navigator.geolocation.getCurrentPosition = ok => { window.__gps = () => ok({ coords: { latitude: 16.7, longitude: 103.2, accuracy: 8 } }); }; } });
+    await t.plot(); await t.tap('[data-a=here]'); await t.tap('[data-a=edit]'); await t.p.fill('#pn', 'ชื่อที่กำลังพิมพ์'); await t.p.evaluate(() => window.__gps()); await t.p.waitForTimeout(100);
+    assert.equal(await t.p.inputValue('#pn'), 'ชื่อที่กำลังพิมพ์'); assert.equal(await t.p.evaluate(() => document.activeElement.id), 'pn');
+    assert.equal((await t.state()).plots[0].lat, 16.7); return t;
+  },
+  async 'ใส่ราคาปุ๋ยสามช่องต่อกันได้โดยช่องถัดไปไม่หลุด'() {
+    const t = await open(); await t.plot(); await t.soil(); await t.tap('.btn[data-a=seg][data-v=fert]');
+    for (const [i, v] of [['d', '1100'], ['u', '850'], ['m', '900']]) { await t.p.locator('#pr-' + i).tap(); await t.p.waitForTimeout(60); assert.equal(await t.p.evaluate(() => document.activeElement.id), 'pr-' + i); await t.p.keyboard.type(v); }
+    await t.p.locator('#pr-m').blur(); assert.match(await t.p.locator('#cost').innerText(), /บาท/); return t;
+  },
+  async 'ย้อนกลับได้ทุกหน้า ทั้งปุ่มในแอปและของเบราว์เซอร์'() {
+    const t = await open(); await t.plot(); await t.soil(); const cur = () => t.p.evaluate(() => document.querySelector('#tabs [aria-current]')?.dataset.v || 'test');
+    for (const v of ['refs', 'device', 'lab', 'install']) { await t.tap('#tabs [data-v=more]'); await t.tap(`#view [data-v=${v}]`); await t.tap('[data-a=back]'); await t.p.waitForTimeout(80); assert.match(await t.text(), /^ย้อนกลับ\s+เพิ่มเติม/); }
+    await t.tap('#tabs [data-v=guide]'); await t.p.goBack(); await t.p.waitForTimeout(80); assert.equal(await cur(), 'more');
+    for (const h of ['refs', 'device', 'more', 'guide', 'plots']) { const q = await t.c.newPage(); await q.goto(base + '#' + h); await q.waitForSelector('#tabs button'); await q.locator('[data-a=back]').click(); await q.waitForTimeout(80); assert.ok(await q.locator('#tabs [aria-current]').count(), h); await q.close(); }
+    return t;
+  },
+  async 'เครื่องจำลองใช้ได้กับแปลงตัวอย่างเท่านั้น ค่าสุ่มไม่เข้าแปลงจริง'() {
+    const t = await open(); await t.plot('แปลงจริง'); await t.soil(); await t.tap('#tabs [data-a=test]'); await t.tap('[data-a=demo]'); assert.ok(await t.p.locator('#demo').isVisible()); await t.tap('.btn[data-a=step]');
+    for (let i = 0; i < 3; i++) { await t.tap('[data-a=read]'); await t.p.waitForFunction(n => /^pH/.test(document.querySelectorAll('.reps b')[n]?.innerText), i); }
+    await t.tap('.btn[data-a=step]'); await t.p.waitForTimeout(300); await t.tap('[data-a=analyse]'); await t.p.waitForSelector('[data-a=seg]'); assert.match(await t.text(), /ค่าจำลอง/);
+    let s = await t.state(); assert.equal(s.plots.length, 1); assert.equal(s.plots[0].tests.length, 1); await t.tap('#demo button'); s = await t.state(); assert.equal(s.plots[0].tests.length, 1); assert.match(await t.text(), /แปลงจริง/); return t;
+  },
+  async 'ผลแล็บชนะค่าหัววัด แต่ค่าที่กรอกในครั้งนั้นชนะผลแล็บเก่า'() {
+    const day = 864e5, now = Date.now(), seed = { v: 1, m2: 1, sel: 'x', plots: [{ id: 'x', name: 'ไร่', rai: 5, crop: 'cassava', tex: 'loam', lab: { om: 2.4, p: 35, k: 120, t: now - 900 * day }, tests: [{ t: now - 2 * day, v: { ph: 5.8, n: 20, p: 4, k: 30, ec: 240, m: 30, c: 28 }, tex: 'loam', reps: 3 }] }] };
+    const t = await open({ init: `if(!localStorage.roodin)localStorage.roodin=${JSON.stringify(JSON.stringify(seed))}` });
+    assert.doesNotMatch(await t.text(), /ขาด/); await t.tap('.btn[data-a=result]'); let x = await t.text(); assert.match(x, /N 4 P₂O₅ 2 K₂O 4/); assert.match(x, /เกิน 2 ปี/);
+    await t.tap('[data-a=labin]'); assert.equal(await t.p.inputValue('#m-ph'), '5.8'); assert.equal(await t.p.inputValue('#m-om'), '2.4'); await t.p.fill('#m-om', ''); await t.p.fill('#m-p', '4'); await t.p.fill('#m-k', '25'); await t.tap('#manf .btn.g'); assert.match(await t.text(), /ขาด P K/);
+    await t.tap('.btn[data-a=seg][data-v=fert]'); x = await t.text(); assert.match(x, /N 4 P₂O₅ 8 K₂O 16/); assert.match(x, /บางค่าใช้ผลแล็บวันที่/); return t;
+  },
+  async 'ความเค็ม แปลงหน่วยและใช้ตารางตามวิธีวัด'() {
+    const t = await open(); await t.plot('ไร่เค็ม', '5', '0', 'corn'); const go = async (ec, u, m) => { await t.tap('#tabs [data-v=plots]'); await t.tap('.plot'); await t.tap('#tabs [data-a=test]'); await t.tap('.btn[data-a=manual]'); for (const [k, v] of Object.entries({ ph: '6.5', om: '2.5', p: '30', k: '120' })) await t.p.fill('#m-' + k, v); await t.tap('[data-a=mtex][data-v=loam]'); if (!await t.p.locator('#m-ec').isVisible()) await t.p.click('#ecd summary'); await t.p.fill('#m-ec', ec); await t.p.selectOption('#m-ecu', u); await t.p.selectOption('#m-ecm', m); const note = await t.p.locator('#ecs').innerText(); await t.tap('#manf .btn.g'); return [note, await t.text()]; };
+    let [n, x] = await go('1.2', 'd', '5'); assert.match(n, /เค็มจัดมาก/); assert.match(x, /ดินเค็มจัดมาก/); assert.match(x, /1\.2 dS\/m/);
+    await t.tap('[data-a=seg][data-v=crop]'); assert.match(await t.text(), /ไม่ผ่าน ความเค็ม 1\.2 dS\/m เค็มจัดมาก/); await t.tap('[data-a=seg][data-v=fert]'); assert.match(await t.text(), /ล้างเกลือ/);
+    [n, x] = await go('1200', 'u', '1'); assert.match(n, /เท่ากับ 1\.2 dS\/m จัดว่าไม่เค็ม/); assert.doesNotMatch(x, /ดินเค็ม/);
+    [n, x] = await go('1.2', 'd', '2'); assert.match(n, /ยังบอกระดับไม่ได้/); assert.match(x, /ดูแนวโน้ม/); assert.match(x, /ถ้าวัดแบบ 1:5 จัดว่าเค็มจัดมาก ถ้าเป็น ECe จัดว่าไม่เค็ม/);
+    [n, x] = await go('250', 'd', '1'); assert.match(n, /µS\/cm/); assert.ok(await t.p.locator('#manf').count()); return t;
+  },
+  async 'ตารางปุ๋ยตรงหมายเหตุของกรมวิชาการเกษตร'() {
+    const t = await open(); await t.plot('ไร่อ้อย', '10', '0', 'cane'); await t.soil({ ph: '6.2', om: '0.6', p: '5', k: '50' }); await t.tap('.btn[data-a=seg][data-v=fert]'); let x = await t.text();
+    assert.match(x, /N 27 P₂O₅ 9 K₂O 18/); assert.match(x, /อายุ 5-6 เดือน/); assert.match(x, /1,000 กก\.\/ไร่/); await t.tap('#op-org'); assert.match(await t.text(), /N 21 P₂O₅ 9 K₂O 18/); await t.tap('#op-wet'); assert.match(await t.text(), /N 31\.5 /);
+    await t.tap('[data-a=fert][data-v=corn]'); x = await t.text(); assert.match(x, /แปลงนี้ปลูกอ้อยปลูก/); await t.tap('#op-wet'); x = await t.text(); assert.match(x, /N 15 P₂O₅ 10 K₂O 15/); assert.match(x, /46-0-0 7\.8 กก\./); assert.match(x, /46-0-0 16\.3 กก\. ต่อไร่/); return t;
+  },
+  async 'ชุดตรวจดินที่ไม่มีอินทรียวัตถุ ยังได้อัตราส่วนที่รู้ และระดับกว้างไม่ถูกนับว่าผ่าน'() {
+    const t = await open(); await t.plot('ไร่ข้าวโพด', '4', '0', 'corn'); await t.tap('.btn[data-a=manual]'); await t.p.fill('#m-ph', '6'); await t.tap('[data-a=lev][data-k=p][data-v="0"]'); await t.tap('[data-a=lev][data-k=k][data-v="0"]'); await t.tap('[data-a=mtex][data-v=loam]'); await t.tap('#manf .btn.g'); await t.tap('.btn[data-a=seg][data-v=fert]');
+    const x = await t.text(); assert.match(x, /ส่วนที่บอกได้แล้ว/); assert.match(x, /21\.7 กก\. ต่อไร่/); assert.match(x, /2\.4-24\.1 กก\. ต่อไร่/); assert.match(x, /25 กก\. ต่อไร่/); await t.tap('[data-a=seg][data-v=crop]'); assert.match(await t.text(), /ไม่ผ่าน P ต่ำกว่า 10/); return t;
+  },
+  async 'ข้าวที่ยังไม่เคยตรวจดินได้อัตราทั่วไป และดินด่างใช้ 21-0-0'() {
+    const t = await open(); await t.plot('นา', '10', '0', 'rice'); await t.tap('.btn[data-a=gen]'); await t.tap('[data-a=gtex][data-v=clay]'); let x = await t.text(); assert.match(x, /16-20-0 อัตรา 20-25/); assert.match(x, /ทั้งแปลง 200-250 กก\./); assert.equal((await t.state()).plots[0].tests.length, 0);
+    await t.tap('.btn[data-a=manual]'); await t.p.fill('#m-ph', '7.8'); await t.tap('#manf .btn.g'); await t.tap('.btn[data-a=seg][data-v=fert]'); x = await t.text(); assert.match(x, /21-0-0 อัตรา 10-20/); assert.doesNotMatch(x, /46-0-0 อัตรา/); return t;
+  },
+  async 'สองแท็บไม่เขียนทับกัน'() {
+    const t = await open(); await t.plot('นาเก่า'); const q = await t.c.newPage(); await q.goto(base); await q.waitForSelector('#tabs button'); await q.click('#tabs [data-v=plots]'); await q.click('[data-a=add]'); await q.fill('#pn', 'สวนใหม่'); await q.fill('#pr', '3'); await q.selectOption('#pc', 'veg'); await q.click('#addf .btn'); await q.waitForTimeout(150);
+    await t.tap('#tabs [data-v=plots]'); assert.match(await t.text(), /สวนใหม่/); await t.tap('.plot'); assert.deepEqual((await t.state()).plots.map(p => p.name), ['นาเก่า', 'สวนใหม่']);
+    /* แท็บที่ถูกแช่แข็ง ไม่ได้รับเหตุการณ์ แล้วบันทึกทันที */
+    await t.p.evaluate(() => { const d = JSON.parse(localStorage.roodin); d.plots.push({ id: 'z9', name: 'จากอีกแท็บ', rai: 1, crop: 'rice', tests: [], mt: Date.now() }); localStorage.roodin = JSON.stringify(d); localStorage.roodin_rev = 'other'; }); await t.tap('#tabs [data-v=home]'); await t.tap('.plot'); assert.equal((await t.state()).plots.length, 3); return t;
+  },
+  async 'หน้าถูกปิดระหว่างกรอก ค่าที่พิมพ์กลับมา และไม่ปนกับแปลงอื่น'() {
+    const t = await open(); await t.plot('แปลง ก'); await t.tap('.btn[data-a=manual]'); await t.p.fill('#m-ph', '5.45'); await t.p.fill('#m-om', '0.96'); await t.p.reload(); await t.p.waitForSelector('#manf'); assert.equal(await t.p.inputValue('#m-ph'), '5.45'); assert.equal(await t.p.inputValue('#m-om'), '0.96');
+    await t.tap('[data-a=back]'); await t.p.waitForTimeout(80); await t.plot('แปลง ข'); await t.tap('.btn[data-a=manual]'); assert.equal(await t.p.inputValue('#m-ph'), ''); await t.tap('#tabs [data-v=plots]').catch(() => {}); await t.tap('[data-a=back]'); return t;
+  },
+  async 'ค่าที่พิมพ์แสดงตามใบผล ไม่ปัด และวันที่เก็บดินย้อนหลังได้'() {
+    const t = await open(); await t.plot(); await t.tap('.btn[data-a=manual]'); for (const [k, v] of Object.entries({ ph: '5.45', om: '0.96', p: '9.7', k: '59.6', d: '2024-05-10' })) await t.p.fill('#m-' + k, v); await t.tap('[data-a=mtex][data-v=loam]'); await t.tap('#manf .btn.g');
+    const x = await t.text(); for (const v of ['5.45', '0.96', '9.7', '59.6']) assert.ok(x.includes(v), v); assert.match(x, /10 พ\.ค\. 67/); await t.tap('.btn[data-a=seg][data-v=fert]'); assert.match(await t.text(), /เกิน 2 ปี/); return t;
+  },
+  async 'เก็บลงเครื่องไม่ได้ต้องบอกค้างไว้ ไม่ใช่บอกว่าบันทึกแล้ว'() {
+    const t = await open({ init: () => { Storage.prototype.setItem = () => { throw new DOMException('q', 'QuotaExceededError'); }; const o = {}; Object.defineProperty(window, 'localStorage', { value: new Proxy(o, { get: (a, k) => k == 'getItem' ? () => null : a[k], set: () => { throw new DOMException('q', 'QuotaExceededError'); } }) }); } });
+    await t.plot(); assert.ok(await t.p.locator('#full').isVisible()); assert.match(await t.p.locator('#toast').innerText(), /ยังบันทึกลงเครื่องไม่ได้/); return t;
+  },
+  async 'รวมข้อมูลจากอีกเครื่อง ผลแล็บและสิ่งที่มีฝั่งเดียวต้องไม่หาย'() {
+    const now = Date.now(), mk = (o, tt) => ({ v: 1, m2: 1, sel: 'x', plots: [{ id: 'x', name: 'นา', rai: 5, crop: 'rice', tex: 'loam', tests: tt.map(t => ({ t, v: { ph: 5 }, tex: 'loam', manual: 1 })), ...o }] });
+    const son = await open({ init: `if(!localStorage.roodin)localStorage.roodin=${JSON.stringify(JSON.stringify(mk({ mt: now }, [now - 9e5, now - 5e5])))}` }); await son.tap('#tabs [data-v=more]'); await son.tap('[data-a=move]'); await son.tap('[data-a=mklink]'); await son.p.waitForSelector('#lk'); const h = (await son.p.inputValue('#lk')).split('#d=')[1]; await son.c.close();
+    const t = await open({ url: base + '#d=' + h, init: `if(!localStorage.roodin)localStorage.roodin=${JSON.stringify(JSON.stringify(mk({ mt: now - 1e6, spent: 900, lab: { om: .8, p: 4, k: 40, t: now - 2e6 } }, [now - 9e5])))}` }); await t.tap('[data-a=take]');
+    const p = (await t.state()).plots[0]; assert.equal(p.tests.length, 2); assert.equal(p.lab?.om, .8); assert.equal(p.spent, 900); return t;
+  },
+  async 'ข้อความที่ส่งต่อมีสูตรปุ๋ย แต่ไม่มีพิกัด'() {
+    const t = await open({ init: () => { navigator.share = async o => { window.__shared = o; }; } }); await t.plot(); await t.tap('[data-a=here]'); await t.p.waitForFunction(() => JSON.parse(localStorage.roodin).plots[0].lat);
+    await t.soil(); await t.tap('[data-a=send]'); const m = (await t.p.evaluate(() => window.__shared)).text; assert.match(m, /18-46-0 13 กก\.\/ไร่ รวม 104\.3 กก\./); assert.match(m, /openExternalBrowser=1/); assert.doesNotMatch(m, /16\.65|103\.3/); return t;
+  },
+  async 'ย้ายข้อมูลข้ามเครื่องด้วยลิงก์'() {
+    const t = await open(); await t.plot('นาย้ายเครื่อง'); await t.soil(); await t.tap('#tabs [data-v=more]'); await t.tap('[data-a=move]'); await t.tap('[data-a=mklink]'); await t.p.waitForSelector('#lk');
+    const u = await open({ url: base + '#d=' + (await t.p.inputValue('#lk')).split('#d=')[1], device: 'Pixel 7' }); await u.tap('[data-a=take]'); const s = await u.state(); assert.equal(s.plots[0].name, 'นาย้ายเครื่อง'); assert.equal(s.plots[0].tests[0].v.om, 0.8); await u.c.close(); return t;
+  },
+  async 'ดูตัวอย่างแล้วออก ข้อมูลจริงยังอยู่'() {
+    const t = await open(); await t.plot('แปลงจริง'); await t.tap('#tabs [data-v=more]'); await t.tap('[data-a=reseed]'); assert.ok(await t.p.locator('#demo').isVisible()); await t.p.reload(); await t.p.waitForSelector('#tabs button');
+    await t.tap('#demo button'); const s = await t.state(); assert.deepEqual(s.plots.map(p => p.name), ['แปลงจริง']); assert.ok(!(await t.p.locator('#demo').isVisible())); return t;
+  },
+  async 'เบราว์เซอร์ที่ไม่รู้จัก light-dark() ยังมีสีครบ และโหมดมืดอ่านได้'() {
+    const css = await readFile(join(ROOT, 'index.html'), 'utf8'); assert.doesNotMatch(css.replace(/\/\*.*?\*\//gs, ''), /light-dark\(/);
+    const t = await open({ colorScheme: 'dark' }); assert.equal(await t.p.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(20, 32, 26)'); return t;
+  },
+  async 'เปิดได้ตอนเน็ตช้า เน็ตหลุด และเซิร์ฟเวอร์มีปัญหา'() {
+    const t = await open({ url: flaky, sw: 'allow' }); await t.p.waitForFunction(() => navigator.serviceWorker.controller); await t.p.waitForTimeout(300);
+    for (const m of ['down', 'error', 'slow']) { net = m; const s = Date.now(); await t.p.reload(); await t.p.waitForSelector('#tabs button', { timeout: 6000 }); assert.ok(Date.now() - s < 5500, m); assert.ok(await t.p.evaluate(() => document.fonts.load('600 16px Anuphan', 'ดิน').then(x => x.length > 0)), m); }
+    net = 'ok'; return t;
+  },
+};
+const only = process.argv.slice(2), run = Object.entries(T).filter(([n]) => !only.length || only.some(o => n.includes(o)));
+let bad = 0;
+await Promise.all([0, 1, 2, 3].map(async k => { for (let i = k; i < run.length; i += 4) { const [n, fn] = run[i]; try { const t = await fn(); assert.deepEqual(t.errors, []); await t.c.close(); console.log('ผ่าน  ' + n); } catch (e) { bad++; console.log('ไม่ผ่าน ' + n + '\n   ' + (e.stack || e).split('\n').slice(0, 6).join('\n   ')); } } }));
+await browser.close(); A.close(); B.close(); A.closeAllConnections(); B.closeAllConnections();
+console.log(`${run.length - bad} จาก ${run.length} ข้อผ่าน`); process.exit(bad ? 1 : 0);

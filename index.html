@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<title>รู้ดิน แอปตรวจดิน</title>
+<meta name="description" content="กรอกค่าดินของแปลง แล้วดูสูตรปุ๋ยตามตารางของกรมวิชาการเกษตร">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-title" content="รู้ดิน">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#1d4a35">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anuphan:wght@500;600;700&family=IBM+Plex+Sans+Thai+Looped:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#14201a);--panel:light-dark(#eef4ea,#1e2d25);--ink:light-dark(#16241c,#eef4ea);--mut:light-dark(#4d5f54,#adc0b3);--line:light-dark(#d5e0d3,#33453a);
+--leaf:light-dark(#1d4a35,#8fd0a8);--on:light-dark(#ffffff,#10231a);--case:#1d4a35;--soil:#4b2a20;--soil2:#6b3d2b;--rice:#f4b92f;--low:#eeb02a;--ok:#2f8f5b;--hi:#c43d2b;--lowt:light-dark(#7d5300,#f6c95c);--okt:light-dark(#1c6b41,#8fd0a8);--hit:light-dark(#a92e1e,#ff9d8c);--back:light-dark(#dbe8d3,#0c1510)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.6 "IBM Plex Sans Thai Looped","Noto Sans Thai Looped",Thonburi,Tahoma,sans-serif;overflow-x:clip}
+h1,h2,h3,.d,button,.num{font-family:Anuphan,"Noto Sans Thai",Thonburi,sans-serif}
+h1,h2,h3,p{margin:0}h1{font-size:28px;line-height:1.25;font-weight:700}h2{font-size:21px;line-height:1.35;font-weight:700}h3{font-size:17px;line-height:1.4;font-weight:600}
+button,input,select{font-size:16px;color:inherit}button{cursor:pointer;border:0;background:none;padding:0;text-align:start}
+input,select{font-family:inherit;width:100%;height:48px;border:1.5px solid var(--line);border-radius:12px;background:var(--bg);padding:0 12px}
+:focus-visible{outline:3px solid var(--rice);outline-offset:2px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.sm{font-size:14px;line-height:1.5}.mut{color:var(--mut)}.row{display:flex;align-items:center;gap:12px}.sp{justify-content:space-between}.grow{flex:1}
+#stage{height:100%}
+#side{display:none}
+#phone{height:100%;position:relative;background:var(--bg);overflow:hidden;display:flex;flex-direction:column}
+#view{flex:1;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain}
+#tabs{display:grid;grid-template-columns:1fr 1fr 84px 1fr 1fr;align-items:end;background:var(--bg);border-top:1px solid var(--line);padding:6px 6px max(8px,env(safe-area-inset-bottom,0px))}
+#tabs[hidden]{display:none}
+#tabs button{display:grid;justify-items:center;gap:1px;min-height:52px;align-content:center;font-size:13px;font-weight:600;color:var(--mut);border-radius:12px}
+#tabs button[aria-current=page]{color:var(--leaf)}
+#tabs .go{color:var(--ink)}
+#tabs .go span{width:64px;height:64px;border-radius:50%;background:var(--rice);color:#2b1a05;display:grid;place-items:center;margin-top:-32px;border:5px solid var(--bg)}
+#tabs .go svg{width:30px;height:30px}
+.pad{padding:20px 20px 28px;display:grid;gap:20px}
+.pad>*{grid-column:1}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;min-height:56px;padding:0 20px;border-radius:16px;background:var(--leaf);color:var(--on);font-weight:600;font-size:18px;width:100%}
+.btn.g{background:var(--rice);color:#2b1a05}.btn.o{background:none;color:var(--leaf);box-shadow:inset 0 0 0 2px var(--leaf)}.btn[disabled]{opacity:.45;cursor:default}
+.lnk{color:var(--leaf);font-weight:600;min-height:44px;text-decoration:underline;text-underline-offset:4px}
+/* hero */
+.hero{position:relative;color:#fff;background:var(--soil)}
+.hero>svg{display:block;width:100%;height:auto}
+.top{position:absolute;inset:0 0 auto;padding:max(16px,env(safe-area-inset-top,0px)) 20px 0;display:flex;justify-content:space-between;align-items:start;gap:12px;color:#12301f}
+.top h1{font-size:26px}
+.chip{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 14px;border-radius:22px;background:#12301f;color:#fff;font:600 14px Anuphan,sans-serif;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#83e0a3}.dot.off{background:#d7b46a}
+.under{padding:2px 20px 24px;display:grid;gap:16px}
+.under h2{font-size:25px}
+.npk{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+.npk button{padding:2px 0 2px 14px;border-left:1px solid #ffffff38;min-height:80px;color:#fff}
+.npk button:first-child{padding-left:0;border:0}
+.npk .num{font-size:34px;line-height:1.15;font-weight:700;display:block}
+.npk small{font-size:14px;display:block}
+.fact{display:grid;grid-template-columns:repeat(4,1fr);background:var(--soil2);border-radius:14px;padding:10px 4px;text-align:center;font-size:13px;line-height:1.4}
+.fact b{display:block;font:600 18px/1.3 Anuphan,sans-serif}
+/* lists */
+.plots{display:grid;gap:2px}
+.plot{display:grid;grid-template-columns:60px 1fr 24px;gap:14px;align-items:center;padding:12px 0;width:100%;min-height:76px;border-bottom:1px solid var(--line)}
+.plot:last-child{border:0}
+.pic{width:60px;height:60px;border-radius:18px;background:var(--panel);display:grid;place-items:center;overflow:hidden}.pic svg{width:52px;height:52px}
+.tone0{color:var(--lowt)}.tone1{color:var(--okt)}.tone2{color:var(--hit)}
+/* scale */
+.par{width:100%;padding:14px 0;border-bottom:1px solid var(--line);display:grid;gap:8px}
+.par .num{font-size:24px;font-weight:700;line-height:1.2}
+.scale{position:relative;height:14px;border-radius:7px;display:flex;gap:3px}
+.scale i{display:block;height:100%}.scale i:first-child{border-radius:7px 0 0 7px}.scale i:nth-last-child(2){border-radius:0 7px 7px 0}
+.z0{background:var(--low)}.z1{background:var(--ok)}.z2{background:repeating-linear-gradient(135deg,var(--hi) 0 5px,#e2705f 5px 8px)}.z3{background:#17593a}
+.scale b{position:absolute;top:-5px;width:10px;height:24px;margin-left:-5px;border-radius:5px;background:var(--ink);border:2px solid var(--bg)}
+.why{background:var(--panel);border-radius:14px;padding:12px 14px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;background:var(--panel);border-radius:14px;padding:4px}
+.seg button{min-height:46px;text-align:center;border-radius:11px;font-weight:600;color:var(--mut)}.seg button[aria-pressed=true]{background:var(--leaf);color:var(--on)}
+.head{display:grid;grid-template-columns:44px 1fr auto;gap:6px;align-items:center;padding:max(12px,env(safe-area-inset-top,0px)) 16px 8px 8px}
+.head button{width:44px;height:44px;display:grid;place-items:center}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:0 20px}.steps i{height:6px;border-radius:3px;background:var(--line)}.steps i.on{background:var(--ok)}
+.pick{display:grid;gap:8px}.pick button{display:grid;grid-template-columns:52px 1fr 28px;gap:12px;align-items:center;padding:10px 14px;border-radius:18px;border:2px solid var(--line);min-height:72px}.pick button[aria-pressed=true]{border-color:var(--ok);background:var(--panel)}
+.pick .pic{width:52px;height:52px;border-radius:14px}
+.dig{position:relative;overflow:hidden;background:var(--soil);color:#fff}.dig>svg{display:block;width:100%;height:auto}
+.live{display:grid;grid-template-columns:repeat(4,1fr);gap:14px 8px;padding:4px 20px 20px;background:var(--soil);color:#fff}
+.live b{display:block;font:700 24px/1.2 Anuphan,sans-serif;font-variant-numeric:tabular-nums}
+.live span{font-size:13px}
+.probe{transition:transform .9s cubic-bezier(.3,.8,.4,1)}.in .probe{transform:translateY(46px)}
+.wave{opacity:0}.in .wave{animation:w 1.3s infinite}.in .wave:nth-of-type(2){animation-delay:.4s}
+@keyframes w{0%{opacity:.9;transform:scale(.4)}100%{opacity:0;transform:scale(1.5)}}
+.wave{transform-box:fill-box;transform-origin:center}
+.reps{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.reps div{border-radius:14px;padding:10px 12px;background:var(--panel);min-height:66px}.reps .now{box-shadow:inset 0 0 0 2px var(--rice)}
+.shot{position:relative;aspect-ratio:4/3;border-radius:22px;overflow:hidden;background:var(--soil);color:#fff;display:grid;place-items:center;text-align:center}
+.shot img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.shot input,.file{position:absolute;opacity:0;width:1px;height:1px;padding:0}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chips button{min-height:44px;padding:0 16px;border-radius:22px;border:2px solid var(--line);font-weight:600}.chips button[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:var(--on)}
+.think{display:grid;gap:16px}.think div{display:flex;gap:12px;align-items:center}.spin{width:24px;height:24px;border-radius:50%;border:3px solid var(--line);border-top-color:var(--ok);animation:s .8s linear infinite;flex:none}@keyframes s{to{transform:rotate(1turn)}}
+.crop{display:grid;grid-template-columns:76px 1fr;gap:14px;padding:16px 0;border-bottom:1px solid var(--line);width:100%;align-items:start}.crop .pic{width:76px;height:76px;border-radius:22px}.crop .pic svg{width:66px;height:66px}
+.best{background:var(--case);color:#fff;border-radius:26px;padding:18px;display:grid;grid-template-columns:112px 1fr;gap:16px;align-items:center;width:100%}.best .pic{width:112px;height:112px;border-radius:24px;background:#d9ecc9}.best .pic svg{width:100px;height:100px}
+.bags{display:grid;gap:14px}.bag{display:grid;grid-template-columns:54px 1fr auto;gap:14px;align-items:center}.bag svg{width:54px;height:64px}
+.tl{display:grid;gap:0}.tl>div{display:grid;grid-template-columns:20px 1fr;gap:12px;padding-bottom:16px;position:relative}.tl>div:before{content:"";width:14px;height:14px;border-radius:50%;background:var(--ok);margin:6px 0 0 3px}.tl>div:not(:last-child):after{content:"";position:absolute;left:9px;top:22px;bottom:-6px;width:2px;background:var(--line)}
+.save{background:var(--rice);color:#2b1a05;border-radius:22px;padding:16px 18px}.save .num{font-size:34px;font-weight:700;line-height:1.2}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.three{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+label{font-weight:500;font-size:15px;display:grid;gap:4px}
+.goal{display:grid;grid-template-columns:32px 1fr auto;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line);width:100%;min-height:64px}
+.goal .num{font-size:20px;font-weight:700}
+.pair{display:grid;grid-template-columns:52px 1fr 1fr 44px;gap:8px;align-items:center}.pair button{width:44px;height:44px;display:grid;place-items:center;color:var(--mut)}
+.rate{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.rate button{min-height:48px;border-radius:12px;background:var(--panel);text-align:center;font-weight:600}.rate button[aria-pressed=true]{background:var(--rice);color:#2b1a05}
+.chart{width:100%;height:210px;display:block;overflow:visible}.chart text{font:500 13px Anuphan,sans-serif;fill:var(--mut)}
+#toast{position:absolute;left:20px;right:20px;bottom:104px;background:#12301f;color:#fff;padding:14px 18px;border-radius:16px;font-weight:500;transform:translateY(20px);opacity:0;pointer-events:none;transition:.25s}#toast.on{opacity:1;transform:none}
+@media(min-width:900px){
+body{background:var(--back)}
+#stage{display:grid;grid-template-columns:minmax(0,560px) 412px;justify-content:center;align-items:center;gap:clamp(32px,6vw,96px);padding:24px;min-height:100%;height:auto}
+#side{display:block}#side h1{font-size:46px;line-height:1.15}#side>p{margin:12px 0 24px;font-size:18px;max-width:34em}
+#side ul{list-style:none;margin:0;padding:0}#side li button{display:grid;grid-template-columns:1fr 24px;gap:16px;align-items:center;width:100%;padding:12px 0;border-top:1px solid light-dark(#b8cbb0,#2b3d32);min-height:60px}#side li b{display:block;font:600 18px/1.4 Anuphan,sans-serif}
+#side li button:hover b{text-decoration:underline;text-underline-offset:4px}
+#phone{height:min(860px,calc(100vh - 48px));border:11px solid light-dark(#0f1f17,#34483c);border-radius:52px}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="stage">
+<section id="side">
+<h1>รู้ดินในแปลง ก่อนใส่ปุ๋ย</h1>
+<p>แอปต้นแบบของชุดตรวจดินพกพา 7-in-1 กดหัวข้อด้านล่างเพื่อเปิดหน้าจอที่ตรงกับข้อเสนอโครงการ</p>
+<ul id="reqs"></ul>
+</section>
+<main id="phone"><div id="view"></div><nav id="tabs" aria-label="เมนูหลัก"></nav><div id="toast" role="status"></div></main>
+</div>
+<script>
+{
+/* ---------- ฐานความรู้: แก้ตัวเลขเกณฑ์ได้ที่นี่ ---------- */
+// om p k: [ค่าดินต่ำกว่า, กก./ไร่ ของ N, P2O5, K2O] ตัวเลขทุกค่ามาจากเอกสารใน REFS
+// fit: เกณฑ์ดินที่เหมาะสมตามเอกสาร (ph ช่วง, om p k ค่าต่ำสุด, ec µS/cm ค่าสูงสุด, tex เนื้อดินที่ระบุ)
+const RT=[['ปักดำ หรือไม่เกิน 15-20 วันหลังปักดำ (นาหว่าน 20-30 วันหลังข้าวงอก)','ระยะกำเนิดช่อดอก ราว 25-30 วันก่อนออกดอก'],(q,u)=>{const top=u?Math.min(1,q.n/2/(u.a*u.g)):0;return[[RT[0][0],1,1-top,1],[RT[0][1],0,top,0]]}];
+const RN='ตารางให้ปริมาณรวม ไม่ได้บอกสัดส่วนแต่ละครั้ง แอปแบ่ง N ครึ่งต่อครึ่งตามช่วงเวลาที่กรมการข้าวแนะนำ';
+const X=1e9,CROPS={
+rice:{name:'ข้าวไวต่อช่วงแสง',eg:'เช่น ขาวดอกมะลิ 105 กข15 กข6',src:'rice',tb:'ตารางภาคผนวก ข1',om:[[1,9],[2,6],[X,3]],p:[[5,6],[10,3],[X,0]],k:[[60,6],[80,3],[X,0]],plan:RT[1],pn:RN},
+rice2:{name:'ข้าวไม่ไวต่อช่วงแสง',eg:'พันธุ์ที่ปลูกนาปรังได้',alt:1,src:'rice',tb:'ตารางภาคผนวก ข1',om:[[1,18],[2,12],[X,6]],p:[[5,6],[10,3],[X,0]],k:[[60,6],[80,3],[X,0]],plan:RT[1],pn:RN},
+cassava:{name:'มันสำปะหลัง',src:'doa',tb:'มันสำปะหลัง ตารางที่ 5',om:[[1,16],[2,8],[X,4]],p:[[5,8],[30,4],[X,2]],k:[[30,16],[90,8],[X,4]],fit:{ph:[5,6.5],om:.65,ec:500,tex:['sand','sandyloam','loam']},lime:5,plan:q=>q.n+q.k<=8?[['อายุ 1-2 เดือน ใส่ครั้งเดียวขณะดินชื้น',1,1,1]]:[['อายุ 1 เดือน ขณะดินชื้น',1,.5,.5],['อายุ 2 เดือน',0,.5,.5]]},
+cane:{name:'อ้อยปลูก',src:'doa',tb:'อ้อย ตารางที่ 8',om:[[.75,27],[1.5,15],[2.25,12],[X,6]],p:[[7,9],[30,6],[X,3]],k:[[60,18],[90,12],[X,6]],fit:{ph:[5.5,7.5],om:1.5,p:10,k:80,ec:2500,tex:['sandyloam','loam']},lime:5.6,plan:(q,u,t)=>t=='sand'?[['รองพื้นพร้อมปลูก',1,1/3,1/3],['อายุ 3-4 เดือน',0,1/3,1/3],['อายุ 5-6 เดือน',0,1/3,1/3]]:[['รองพื้นพร้อมปลูก',1,1/3,1/3],['อายุ 3-4 เดือน (ปลูกข้ามแล้ง 5-6 เดือน)',0,2/3,2/3]]},
+ratoon:{name:'อ้อยตอ',alt:1,src:'doa',tb:'อ้อย ตารางที่ 8',om:[[.75,27],[1.5,18],[2.25,15],[X,9]],p:[[7,9],[30,6],[X,3]],k:[[60,18],[90,12],[X,6]],fit:{ph:[5.5,7.5],om:1.5,p:10,k:80,ec:2500,tex:['sandyloam','loam']},lime:5.6,plan:(q,u,t)=>t=='sand'?[['หลังเก็บเกี่ยว 1-2 เดือน ขณะดินชื้น',1,1/3,1/3],['อายุ 3-4 เดือน',0,1/3,1/3],['อายุ 5-6 เดือน',0,1/3,1/3]]:[['หลังเก็บเกี่ยว 1-2 เดือน ขณะดินชื้น',1,1/3,1/3],['อายุ 3-4 เดือน (ข้ามแล้ง 5-6 เดือน)',0,2/3,2/3]]},
+corn:{name:'ข้าวโพดเลี้ยงสัตว์',src:'doa',tb:'ข้าวโพด ตารางที่ 6',om:[[1,15],[2,10],[X,5]],p:[[10,10],[15,5],[X,2.5]],k:[[60,15],[100,10],[X,5]],fit:{ph:[5.5,7.5],om:1,p:10,k:60,tex:['sandyloam','loam','clay']},lime:5.5,plan:()=>[['รองพื้นพร้อมปลูก',1,.5,1],['อายุ 25-30 วัน ข้างแถว',0,.5,0]]},
+veg:{name:'ผักกินผล',eg:'เช่น มะเขือเทศ พริก',src:'veg',om:[[1.5,24],[2.5,18],[X,12]],p:[[10,16],[20,8],[X,4]],k:[[60,15],[100,12],[X,6]],fit:{ph:[6,6.8],tex:['loam'],src:'tomato',by:'เกณฑ์ดินของมะเขือเทศ'},plan:()=>[['7 วันหลังย้ายปลูก',1,.5,.5],['30 วันหลังย้ายปลูก หรือเมื่อเริ่มออกดอก',0,.5,.5]],pn:'เอกสารให้ปริมาณรวมและช่วงเวลา ไม่ได้บอกสัดส่วนแต่ละครั้ง แอปแบ่ง N และ K ครึ่งต่อครึ่ง'}};
+/* คำแนะนำทั่วไปของกรมการข้าวตามเนื้อดิน ใช้เมื่อยังไม่มีผลแล็บ [ครั้งที่ 1, ครั้งที่ 2] */
+const GEN={rice:t=>[[t=='clay'?'16-20-0':'16-16-8','20-25'],['46-0-0','5-10']],rice2:t=>[[t=='clay'?'16-20-0':'16-16-8','25-35'],['46-0-0','10-15']]};
+const DOA='https://www.doa.go.th/ac/phetchaburi/wp-content/uploads/2023/02/คำแนะนำการใช้ปุ๋ยตามค่าวิเคราะห์ดินสำหรับพืชไร่เศรษฐกิจ-1.pdf';
+const REFS=[
+['doa','กรมวิชาการเกษตร','คำแนะนำการใช้ปุ๋ยตามค่าวิเคราะห์ดินสำหรับพืชไร่เศรษฐกิจ','อัตราปุ๋ย ช่วงเวลาใส่ เกณฑ์ดินที่เหมาะสม และอัตราโดโลไมท์ ของมันสำปะหลัง อ้อย และข้าวโพดเลี้ยงสัตว์',DOA,1],
+['veg','กรมวิชาการเกษตร สวพ.5','ปุ๋ยตามค่าวิเคราะห์ดิน ผักรับประทานผล','อัตราปุ๋ยและเวลาใส่ปุ๋ยของผักกินผล','https://doa.go.th/oard5/wp-content/uploads/2024/03/rollup-vet.pdf',1],
+['rice','กรมวิชาการเกษตร 2553','คำแนะนำการใช้ปุ๋ยกับพืชเศรษฐกิจ เอกสารวิชาการ 001/2553','อัตราปุ๋ยข้าวตามค่าวิเคราะห์ดิน อ่านจากภาคผนวก ข1 หน้า 169 ในเอกสารของกรมพัฒนาที่ดินที่ยกตารางนี้มา','https://anyflip.com/acdpe/ugno/basic/151-200',1],
+['rice2','กรมการข้าว 2552','ตารางปุ๋ยข้าวตามค่าวิเคราะห์ดิน (ตารางที่ 2 ในบทความประชุมวิชาการข้าว 2564)','ตัวเลขตรงกับตารางของกรมวิชาการเกษตรทุกช่อง','https://newwebs.ricethailand.go.th/upload/doc/2305/1632212809.pdf',1],
+['rkb','กรมการข้าว','คำแนะนำทั่วไปสำหรับพันธุ์ข้าวไวต่อช่วงแสง','ช่วงเวลาใส่ปุ๋ย และอัตราตามเนื้อดินเมื่อยังไม่มีผลแล็บ','https://rkb.ricethailand.go.th/web/content_page.php?code=A-J41VKH92JY',1],
+['rkb2','กรมการข้าว','คำแนะนำทั่วไปสำหรับพันธุ์ข้าวไม่ไวต่อช่วงแสง','อัตราตามเนื้อดินเมื่อยังไม่มีผลแล็บ','https://rkb.ricethailand.go.th/web/content_page.php?code=A-ZRM3V89366',1],
+['tomato','กรมวิชาการเกษตร 2566','คู่มือการผลิตเมล็ดพันธุ์มะเขือเทศ','เนื้อดิน pH 6.0-6.8 และอัตราปูนขาว ใช้เทียบกับผักกินผล','https://www.doa.go.th/seed/wp-content/uploads/2024/04/09คู่มือการผลิตพันธุ์พืช_มะเขือเทศ.pdf',1],
+['cls','กรมพัฒนาที่ดิน','รายงานดินเค็มนครราชสีมาและชัยภูมิ ตารางที่ 5','ระดับต่ำ ปานกลาง สูง ของ P และ K','https://orgweb.ldd.go.th/sources/img/part_km/FILES_13252_69afaa9be9f33.pdf',1],
+['ec','กรมพัฒนาที่ดิน','ระดับความเค็มของดิน ตารางที่ 1.1','ต่ำกว่า 2 dS/m ถือว่าไม่เค็ม','https://orgweb.ldd.go.th/sources/img/part_document/FILES_2670_66494dd6e2673.pdf',1],
+['npk','วารสาร Horticulturae 2026','Baldi และคณะ ทดสอบหัววัด NPK เทียบผลแล็บ','พบว่าค่า N P K จากหัววัดราคาประหยัดไม่สัมพันธ์กับผลแล็บ จึงควรใช้ผลแล็บคิดสูตรปุ๋ย','https://cris.unibo.it/retrieve/d4272fb1-b784-42d6-8c5e-d5b4503d4c7e/horticulturae-12-00898-v2.pdf',1]];
+const TEX={sand:'ดินทราย',sandyloam:'ร่วนปนทราย',loam:'ดินร่วน',clay:'ดินเหนียว'};
+const P={
+ph:{n:'กรด-ด่าง (pH)',s:'pH',u:'',max:9,min:4,cut:[5.5,7.3],l:['เปรี้ยว','พอดี','เป็นด่าง'],z:[0,1,2],d:1,why:'ดินเปรี้ยวหรือด่างเกินไป ทำให้รากดูดปุ๋ยได้น้อย แม้จะใส่ปุ๋ยเต็มอัตรา'},
+n:{n:'ไนโตรเจน (N)',s:'N',u:'มก./กก.',min:0,max:80,cut:[0,X],l:['','ดูค่าอย่างเดียว',''],z:[1,1,1],d:0,why:'ตารางปุ๋ยของราชการใช้อินทรียวัตถุจากแล็บกำหนดไนโตรเจน ไม่ได้ใช้ค่า N จากหัววัด แอปจึงแสดงค่านี้ไว้ดูแนวโน้มเท่านั้น'},
+p:{n:'ฟอสฟอรัส (P)',s:'P',u:'มก./กก.',min:0,max:40,cut:[10,25],l:['ต่ำ','ปานกลาง','สูง'],z:[0,1,3],d:0,why:'ช่วยให้รากแข็งแรงและออกดอก ถ้าในดินมีพอแล้ว ไม่ต้องซื้อปุ๋ยตัวกลางเพิ่ม'},
+k:{n:'โพแทสเซียม (K)',s:'K',u:'มก./กก.',min:0,max:160,cut:[60,90],l:['ต่ำ','ปานกลาง','สูง'],z:[0,1,3],d:0,why:'ช่วยสร้างแป้งและน้ำตาล สำคัญมากกับมันสำปะหลังและอ้อย'},
+ec:{n:'ความเค็ม (EC)',s:'EC',u:'µS/cm',min:0,max:4000,cut:[0,2000],l:['','ไม่เค็ม','เริ่มเค็ม'],z:[0,1,2],d:0,why:'ค่าสูงแปลว่ามีเกลือในดินมาก รากดูดน้ำยาก พืชเหี่ยวแม้ดินยังชื้น'},
+m:{n:'ความชื้นดิน',s:'ชื้น',u:'%',min:0,max:60,cut:[0,X],l:['','ดูค่าอย่างเดียว',''],z:[1,1,1],d:0,why:'ดินแห้งมากทำให้หัววัดอ่านค่าเพี้ยนได้ ควรวัดตอนดินชื้น'},
+c:{n:'อุณหภูมิดิน',s:'อุณหภูมิ',u:'°C',min:15,max:45,cut:[0,X],l:['','ดูค่าอย่างเดียว',''],z:[1,1,1],d:1,why:'บันทึกไว้เทียบระหว่างรอบวัด แอปไม่ได้ใช้ค่านี้คิดคำแนะนำ'}};
+P.om={n:'อินทรียวัตถุ',s:'OM',u:'%',min:0,max:4,cut:[1,2],l:['ต่ำ','ปานกลาง','สูง'],z:[0,1,3],d:1,why:'เป็นแหล่งไนโตรเจนของดิน ตารางปุ๋ยของราชการใช้ค่านี้กำหนดปริมาณไนโตรเจน'};
+/* ค่าตัวแทนเมื่อผู้ใช้รู้เพียงระดับ เช่น จากชุดตรวจดิน */
+const REP={om:[.9,2,3],p:[9,25,40],k:[59,90,110]},LOW={om:[.3,1,2.1],p:[1,10,26],k:[10,60,91]},RNG={om:['ต่ำกว่า 1','1-2','เกิน 2'],p:['ต่ำกว่า 10','10-25','เกิน 25'],k:['ต่ำกว่า 60','60-90','เกิน 90']};
+const SP={d:'18-46-0',u:'46-0-0',m:'0-0-60',s:'21-0-0'};
+const nk=v=>v.n==null?'om':'n',has=v=>['ph','om',...KEYS.slice(1)].filter(k=>v[k]!=null);
+const KEYS=['ph','n','p','k','ec','m','c'];
+/* รูปแบบข้อมูล BLE ที่เฟิร์มแวร์ ESP32 ต้องส่ง: 14 ไบต์ little-endian ตามลำดับรีจิสเตอร์ของหัววัด
+   ความชื้น×10, อุณหภูมิ×10 (มีเครื่องหมาย), EC, pH×10, N, P, K */
+const BLE={svc:'7a1e0001-5d0b-4c1e-9b1a-50494c4b0001',chr:'7a1e0002-5d0b-4c1e-9b1a-50494c4b0001',name:'RooDin'};
+
+const day=n=>Date.now()-n*864e5;
+const T=(d,ph,n,p,k,ec,m,c)=>({t:day(d),v:{ph,n,p,k,ec,m,c},reps:3});
+const seed=()=>({v:1,sample:true,sel:'a',useCal:true,m2:1,price:{},
+plots:[
+{id:'a',name:'นาโคกหลังบ้าน',rai:8,crop:'rice',tex:'sandyloam',lat:16.6512,lng:103.2981,spent:780,tests:[T(260,5.0,12,4,31,240,34,29),T(150,5.1,15,5,38,310,38,28.4),T(9,5.3,17,8,44,280,31,26.2)]},
+{id:'b',name:'ไร่มันหนองบัว',rai:5,crop:'cassava',tex:'sandyloam',lat:16.6447,lng:103.3064,spent:950,tests:[T(200,5.6,14,9,42,180,22,31),T(21,5.8,22,12,52,210,24,27.5)]},
+{id:'c',name:'สวนผักริมบ้าน',rai:1,crop:'veg',tex:'loam',lat:16.6530,lng:103.2969,spent:2100,tests:[T(95,6.3,38,21,88,520,33,29.1),T(4,6.4,45,18,62,420,30,26.8)]}],
+cal:{ph:[[5.1,5.3],[5.4,5.2],[6.2,6.0],[4.8,5.1],[5.9,6.1],[6.5,6.3],[5.6,5.5],[7.0,6.7],[5.2,5.4],[6.1,6.2]],
+ec:[[210,225],[340,318],[180,192],[520,560],[290,276],[410,440],[260,250],[630,590],[230,247],[370,352]],
+n:[[12,15],[18,17],[25,29],[31,30],[40,46],[22,20],[15,19],[45,49],[28,33],[36,35]],
+p:[[4,6],[9,8],[14,18],[18,16],[7,9],[22,27],[11,10],[16,20],[5,4],[25,24]],
+k:[[30,38],[45,42],[62,75],[80,83],[52,50],[95,112],[38,47],[70,68],[58,66],[88,96]]},
+survey:[[5,4,5,4,5],[4,4,4,4,5],[5,5,4,4,4],[4,3,4,4,5],[5,5,5,4,4],[4,4,5,3,4],[5,4,4,4,5],[4,5,4,4,4]]});
+let S;try{S=JSON.parse(localStorage.roodin||'null')}catch(e){}
+const blank=()=>({...seed(),sample:false,sel:null,plots:[],cal:{ph:[],ec:[],n:[],p:[],k:[]},survey:[]});
+if(!S||S.v!==1)S=blank();
+/* เวอร์ชันก่อนเริ่มด้วยข้อมูลตัวอย่าง: เอาตัวอย่างออก เก็บเฉพาะสิ่งที่ผู้ใช้กรอกเอง */
+if(!S.m2){if(S.sample){const d=seed(),J=JSON.stringify;S.plots=S.plots.filter(p=>{const q=d.plots.find(x=>x.id==p.id&&x.name==p.name);if(!q)return true;p.tests=p.tests.filter(t=>t.manual||t.raw&&!t.demo);if(p.lat==q.lat){delete p.lat;delete p.lng}if(p.spent==q.spent)delete p.spent;return p.tests.length||p.lab});
+ for(const k in S.cal){const a=d.cal[k].map(x=>J(x));S.cal[k]=S.cal[k].filter(x=>!a.includes(J(x)))}const v=d.survey.map(x=>J(x));S.survey=S.survey.filter(x=>!v.includes(J(x)));S.sample=false;S.sel=S.plots[0]?.id??null}
+ if(!S.priceOk)S.price={};S.m2=1}
+const save=()=>{try{localStorage.roodin=JSON.stringify(S)}catch(e){}};
+const U={tab:'home',plot:null,res:null,seg:'soil',open:null,hist:'ph',cal:'ph',step:1,reps:[],ans:[],crop:null};
+let dev=null,sampler=null,timer=0;
+if(window.claude?.use)claude.use('sample').then(s=>{sampler=s}).catch(()=>{});
+
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const f=(x,d=0)=>Number(x).toLocaleString('th-TH',{maximumFractionDigits:d});
+const fv=(k,x)=>x==null?'–':Number(x).toFixed(P[k].d);
+const date=t=>new Date(t).toLocaleDateString('th-TH',{day:'numeric',month:'short',year:'2-digit'});
+const ago=t=>{const d=Math.round((new Date().setHours(0,0,0,0)-new Date(t).setHours(0,0,0,0))/864e5);return d<=0?'วันนี้':d==1?'เมื่อวาน':d<31?`${d} วันก่อน`:date(t)};
+const plot=id=>S.plots.find(p=>p.id===id)||S.plots[0];
+const p0=()=>plot(S.sel);
+const last=p=>p.tests[p.tests.length-1];
+const lvl=(k,v)=>{if(v==null)return 1;const c=P[k].cut;return v<c[0]?0:v<=c[1]?1:2};
+const tone=(k,v)=>{const z=P[k].z[lvl(k,v)];return z==3?1:z};
+const lab=(k,v)=>P[k].l[lvl(k,v)];
+
+/* ---------- คำนวณคำแนะนำ ---------- */
+const pickR=(t,v)=>t.find((r,i)=>i?v<=r[0]:v<r[0])[1];
+/* ผลแล็บของแปลงมาก่อนค่าหัววัดเสมอ */
+const eff=(p,v)=>v.om!=null?v:({...v,om:p.lab?.om,p:p.lab?.p??v.p,k:p.lab?.k??v.k});
+const full=v=>v.om!=null&&v.p!=null&&v.k!=null;
+const need=(id,v)=>{const c=CROPS[id];return{n:pickR(c.om,v.om),p:pickR(c.p,v.p),k:pickR(c.k,v.k)}};
+function mix(id,v){const q=need(id,v),as=v.ph>7.3,g=as?.21:.46,un=as?'21-0-0':'46-0-0',uk=as?'s':'u',d=Math.min(q.p/.46,q.n/.18),u=Math.max(0,(q.n-d*.18)/g),m=q.k/.6,use=[['d',d],[uk,u],['m',m]].filter(x=>x[1]>.05);
+ return{q,d,u,m,g,un,uk,use,cost:use.every(x=>S.price[x[0]]>0)?use.reduce((a,x)=>a+x[1]*S.price[x[0]],0)/50:null}}
+/* เทียบกับเกณฑ์ดินที่เหมาะสมในเอกสารทีละข้อ ไม่มีการให้น้ำหนักเอง: hard = แก้ด้วยปูนหรือปุ๋ยไม่ได้ */
+function fit(id,v,tex){const F=CROPS[id].fit;if(!F)return{id,c:[],ok:0,g:3};const c=[],add=(n,val,want,ok,hard)=>c.push({n,val,want,ok,hard});
+ if(v.ph!=null)add('pH',fv('ph',v.ph),`${F.ph[0].toFixed(1)}-${F.ph[1].toFixed(1)}`,v.ph>=F.ph[0]&&v.ph<=F.ph[1]);
+ add('เนื้อดิน',TEX[tex],F.tex.map(t=>TEX[t]).join(' '),F.tex.includes(tex),1);
+ [['om','อินทรียวัตถุ','%'],['p','P','มก./กก.'],['k','K','มก./กก.']].forEach(a=>{if(F[a[0]]&&v[a[0]]!=null)add(a[1],f(v[a[0]],2),`ตั้งแต่ ${F[a[0]]} ${a[2]}`,v[a[0]]>=F[a[0]])});
+ if(F.ec&&v.ec!=null)add('ความเค็ม',f(v.ec),`ไม่เกิน ${f(F.ec)} µS/cm`,v.ec<=F.ec,1);
+ const bad=c.filter(x=>!x.ok);return{id,c,ok:c.length-bad.length,g:bad.some(x=>x.hard)?2:bad.length?1:0}}
+const rank=(v,tex)=>Object.keys(CROPS).filter(i=>!CROPS[i].alt).map(i=>fit(i,v,tex)).sort((a,b)=>a.g-b.g||(b.ok/b.c.length||0)-(a.ok/a.c.length||0));
+const GR=['ตรงเกณฑ์ทุกข้อที่มีค่า','ปลูกได้ แต่ต้องปรับดินหรือใส่ปุ๋ย','เนื้อดินหรือความเค็มไม่ตรงเกณฑ์','ยังไม่พบเกณฑ์ดินในเอกสาร'];
+function amend(v,tex,id){const o=[],L=CROPS[id]?.lime;
+ if(L&&v.ph<L)o.push(['ใส่โดโลไมท์หรือหินปูนบด 100 กก./ไร่','หว่านแล้วไถกลบ จากนั้นวัด pH ซ้ำ'+(v.ph<5?' ดินเปรี้ยวจัดแบบนี้ควรส่งแล็บหาค่าความต้องการปูนก่อนใส่เพิ่ม':'')]);
+ else if(id=='veg'&&v.ph<6)o.push(['ใส่ปูนขาว 200-300 กก./ไร่','ใส่ก่อนปลูกอย่างน้อย 15 วัน ให้ได้ pH 6.0-6.8 ตามคู่มือมะเขือเทศของกรมวิชาการเกษตร']);
+ else if(!L&&id!='veg'&&v.ph<5)o.push(['ดินเปรี้ยวจัด ปรึกษาหมอดินก่อนใส่ปูน','ยังไม่พบเกณฑ์ pH ที่ต้องใส่ปูนสำหรับข้าวในเอกสารที่ใช้ แอปจึงไม่บอกอัตรา']);
+ else if(v.ph>7.3)o.push(['งดใส่ปูน','ดินเป็นด่าง สูตรด้านบนจึงใช้ 21-0-0 แทน 46-0-0']);
+ if(v.ec>2000)o.push(['ล้างเกลือออกจากหน้าดิน','ขังน้ำจืดแล้วระบายทิ้ง และคลุมดินไม่ให้หน้าดินแห้ง']);
+ if(v.om!=null&&v.om<1||tex=='sand')o.push(['เติมอินทรียวัตถุ 500-1,000 กก./ไร่','ใช้ปุ๋ยหมัก ปุ๋ยคอก หรือไถกลบปอเทืองช่วงออกดอก ช่วยให้ดินทรายอุ้มปุ๋ยได้นานขึ้น']);
+ return o}
+function headline(v){const a=[];if(lvl('ec',v.ec)==2)a.push('ดินเริ่มเค็ม');if(lvl('ph',v.ph)!=1)a.push('ดิน'+lab('ph',v.ph));
+ const lo=['om','p','k'].filter(k=>v[k]!=null&&lvl(k,v[k])==0).map(k=>k=='om'?'N':P[k].s);if(lo.length)a.push('ขาด '+lo.join(' '));return a.length?a.join(' '):v.om!=null&&v.p!=null&&v.k!=null?'ดินสมบูรณ์ดี':'pH '+(lab('ph',v.ph))}
+const val=(t,k)=>t.est?.[k]!=null?'ระดับ'+P[k].l[t.est[k]]:fv(k,t.v[k]);
+function regress(a){const n=a.length;if(n<2)return null;let x=0,y=0;a.forEach(r=>{x+=r[0];y+=r[1]});x/=n;y/=n;let xy=0,xx=0,yy=0;a.forEach(r=>{xy+=(r[0]-x)*(r[1]-y);xx+=(r[0]-x)**2;yy+=(r[1]-y)**2});
+ if(!xx||!yy)return null;const b=xy/xx;return{b,a:y-b*x,r:xy/Math.sqrt(xx*yy)}}
+const errs=k=>{const a=S.cal[k].map(([d,l])=>k=='ec'?Math.abs(d-l)/l*100:Math.abs(d-l));return a.length?{avg:a.reduce((x,y)=>x+y)/a.length,max:Math.max(...a)}:null};
+function fix(v){const o={...v};if(S.useCal&&!S.sample)for(const k of['n','p','k']){const g=regress(S.cal[k]);if(g&&S.cal[k].length>=10&&g.r>=.7)o[k]=Math.max(0,g.a+g.b*v[k])}return o}
+const sat=()=>{const a=S.survey.flat();return a.length?a.reduce((x,y)=>x+y)/a.length*20:0};
+
+/* ---------- ภาพ ---------- */
+const I=(p)=>`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const ic={home:I('<path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/>'),field:I('<path d="M3 19c5-4 13-4 18 0M5 14c4-3 10-3 14 0M8 9.5c2.500-1.500 5.500-1.500 8 0"/>'),probe:I('<rect x="7" y="3" width="10" height="9" rx="2"/><path d="M9 12v8M12 12v9M15 12v8M10 6.500h4"/>'),lab:I('<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3M7.500 15h9"/>'),dev:I('<rect x="6" y="2.500" width="12" height="19" rx="3"/><path d="M9 6.500h6v4H9zM12 16.500v.01"/>'),back:I('<path d="M15 5l-7 7 7 7"/>'),go:I('<path d="M9 5l7 7-7 7"/>'),cam:I('<path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.500"/>'),pin:I('<path d="M12 21s7-6 7-11a7 7 0 0 0-14 0c0 5 7 11 7 11z"/><circle cx="12" cy="10" r="2.500"/>'),ok:I('<path d="M5 12.500l4.500 4.500L19 7"/>'),say:I('<path d="M4 9.500v5h4l5 4v-13l-5 4zM16.500 9a4 4 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11"/>'),plus:I('<path d="M12 5v14M5 12h14"/>'),x:I('<path d="M6 6l12 12M18 6L6 18"/>'),wait:I('<circle cx="12" cy="12" r="8.500"/><path d="M12 7.500V12l3 2"/>')};
+const ART={
+rice:'<path d="M30 60C30 40 28 28 20 14M34 60c0-22 4-34 14-42" stroke="#4d8b3c" stroke-width="3.500" fill="none" stroke-linecap="round"/><path d="M30 60C24 46 16 40 8 38M34 60c5-12 12-17 20-18" stroke="#77b255" stroke-width="4" fill="none" stroke-linecap="round"/><g fill="#eab02c"><ellipse cx="17" cy="11" rx="3" ry="5" transform="rotate(-35 17 11)"/><ellipse cx="24" cy="15" rx="3" ry="5" transform="rotate(30 24 15)"/><ellipse cx="17" cy="20" rx="3" ry="5" transform="rotate(-50 17 20)"/><ellipse cx="28" cy="23" rx="3" ry="5" transform="rotate(25 28 23)"/><ellipse cx="50" cy="14" rx="3" ry="5" transform="rotate(35 50 14)"/><ellipse cx="42" cy="18" rx="3" ry="5" transform="rotate(-25 42 18)"/><ellipse cx="49" cy="24" rx="3" ry="5" transform="rotate(50 49 24)"/><ellipse cx="38" cy="27" rx="3" ry="5" transform="rotate(-20 38 27)"/></g>',
+cassava:'<path d="M32 34V8" stroke="#7a5a3a" stroke-width="4" stroke-linecap="round"/><g fill="#4d8b3c"><ellipse cx="20" cy="9" rx="11" ry="3.600" transform="rotate(20 20 9)"/><ellipse cx="44" cy="9" rx="11" ry="3.600" transform="rotate(-20 44 9)"/><ellipse cx="20" cy="19" rx="11" ry="3.600" transform="rotate(-18 20 19)"/><ellipse cx="44" cy="19" rx="11" ry="3.600" transform="rotate(18 44 19)"/></g><path d="M30 33C16 34 8 44 6 56c10 0 22-8 27-20z" fill="#9a6240"/><path d="M34 33c14 1 22 11 24 23-10 0-22-8-27-20z" fill="#84502f"/><path d="M28 34c-2 10 0 20 4 27 5-7 6-17 4-27z" fill="#b27a52"/>',
+cane:'<g stroke-linecap="round"><path d="M22 61V16" stroke="#b9b04a" stroke-width="7"/><path d="M34 61V10" stroke="#8fa33f" stroke-width="7"/><path d="M46 61V20" stroke="#a7a944" stroke-width="7"/></g><path d="M18 28h8M18 42h8M18 54h8M30 22h8M30 36h8M30 50h8M42 32h8M42 46h8" stroke="#5f6d25" stroke-width="2"/><path d="M34 12C26 2 16 4 8 12M34 12c8-10 18-8 24 2M22 18C16 12 8 16 4 24M46 22c6-6 12-2 15 6" stroke="#4d8b3c" stroke-width="4" fill="none" stroke-linecap="round"/>',
+corn:'<path d="M32 6c10 6 12 32 0 48C20 38 22 12 32 6z" fill="#f0bc34"/><path d="M27 18h10M25.500 26h13M25.500 34h13M27 42h10M32 8v42" stroke="#c98d17" stroke-width="1.600"/><path d="M32 60C14 52 10 34 14 20c8 6 14 20 18 40z" fill="#4d8b3c"/><path d="M32 60c18-8 22-26 18-40-8 6-14 20-18 40z" fill="#77b255"/>',
+veg:'<circle cx="24" cy="38" r="17" fill="#d6452f"/><path d="M12 34a14 14 0 0 1 9-9" stroke="#f08b78" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M24 23l-9-4 7-1 2-8 3 8 8 0-7 5z" fill="#4d8b3c"/><path d="M44 26c12 4 14 20 6 34-2-12-10-16-12-24-1-6 2-10 6-10z" fill="#e4572e"/><path d="M44 27c0-6 3-10 8-11" stroke="#4d8b3c" stroke-width="4" fill="none" stroke-linecap="round"/>'};
+const art=id=>`<svg viewBox="0 0 64 64" aria-hidden="true">${ART[{ratoon:'cane',rice2:'rice'}[id]||id]||ART.rice}</svg>`;
+const pic=id=>`<span class="pic">${art(id)}</span>`;
+const kit=(x,y,oled)=>`<g transform="translate(${x} ${y})"><path d="M22 96c0 22 34 6 34 34v10" stroke="#15201a" stroke-width="5" fill="none"/><rect width="60" height="96" rx="12" fill="#1f5a3d"/><path d="M60 12v72a12 12 0 0 1-12 12h-8V0h8a12 12 0 0 1 12 12z" fill="#174630"/><rect x="7" y="9" width="46" height="78" rx="8" fill="#1a211d"/><rect x="12" y="15" width="36" height="28" rx="3" fill="#04120b"/><text x="16" y="28" font-family="monospace" font-size="9" font-weight="700" fill="#d8fbe6">${oled}</text><path d="M16 34h22M16 38h16" stroke="#8fd9ae" stroke-width="1.500"/><circle cx="30" cy="64" r="8" fill="#2c3731"/><circle cx="30" cy="64" r="2.500" fill="#7fd6ff"/><g fill="#7f9b8b"><circle cx="5" cy="5" r="1.800"/><circle cx="55" cy="5" r="1.800"/><circle cx="5" cy="91" r="1.800"/><circle cx="55" cy="91" r="1.800"/></g><rect x="16" y="94" width="12" height="9" rx="2" fill="#15201a"/><rect x="44" y="138" width="26" height="24" rx="4" fill="#15201a"/><path d="M50 162v36M57 162v38M64 162v36" stroke="#d9dfdc" stroke-width="3" stroke-linecap="round"/></g>`;
+const tuft=(x,y,s)=>`<path d="M${x} ${y}q${-3*s} ${-12*s} ${-9*s} ${-15*s}M${x} ${y}q0 ${-14*s} ${-1*s} ${-21*s}M${x} ${y}q${3*s} ${-12*s} ${10*s} ${-16*s}" stroke-width="${2.6*s}"/>`;
+const pebb=(y0,h)=>Array.from({length:16},(_,i)=>`<ellipse cx="${(i*67+20)%390}" cy="${y0+(i*37)%h}" rx="${3+i%4*1.6}" ry="${2+i%3}"/>`).join('');
+const scene=(oled)=>`<svg viewBox="0 0 390 300" role="img" aria-label="แปลงนายามเช้า มีชุดตรวจดินเสียบอยู่ในดิน">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#a9dbe0"/><stop offset="1" stop-color="#fbe7a6"/></linearGradient></defs>
+<rect width="390" height="200" fill="url(#sky)"/><circle cx="292" cy="124" r="27" fill="#fff3c4"/>
+<path d="M0 142q40-20 84-9t82-6 96 5 128-7v40H0z" fill="#8fbf9a"/><path d="M0 153q24-13 48-4 14-18 38-6 20-9 40 5 60-8 110 1 26-15 54-2 18-13 46-2 26-8 54 3v30H0z" fill="#4f8f64"/>
+<path d="M0 166h390v66H0z" fill="#8fc04f"/><path d="M0 182q195-15 390 0v50H0z" fill="#74ab3d"/><path d="M0 202q195-14 390 0v34H0z" fill="#5a9433"/>
+<g stroke="#37712a" fill="none" stroke-linecap="round">${[14,52,88,124,160,196,330,366].map((x,i)=>tuft(x,222+i%2*4,1)).join('')}</g><g stroke="#4c8a2f" fill="none" stroke-linecap="round">${[30,70,108,142,180,348,384].map(x=>tuft(x,204,.6)).join('')}</g>
+<path d="M0 226q60-6 120 0t140 0 130-1v75H0z" fill="#8a5135"/><path d="M0 246q80 8 170-1t220 5v50H0z" fill="#6b3d2b"/><path d="M0 274q100-9 200 1t190-3v28H0z" fill="#4b2a20"/>
+<g fill="#b27a52" opacity=".55">${pebb(234,52)}</g>
+${kit(236,82,oled)}</svg>`;
+const digs=(on,oled)=>`<div class="dig ${on?'in':''}"><svg viewBox="0 0 390 270" aria-hidden="true"><rect width="390" height="150" fill="#cfe9e2"/><path d="M0 116q95-14 195 0t195-2v50H0z" fill="#8fc04f"/><path d="M0 134q95-10 195 0t195-2v30H0z" fill="#5a9433"/><g class="probe">${kit(156,-46,oled)}</g><path d="M0 150q60-6 120 0t140 0 130-1v121H0z" fill="#8a5135" fill-opacity=".93"/><path d="M0 184q80 8 170-1t220 5v82H0z" fill="#6b3d2b" fill-opacity=".9"/><path d="M0 232q100-9 200 1t190-3v40H0z" fill="#4b2a20"/><g fill="#b27a52" opacity=".5">${pebb(162,84)}</g><circle class="wave" cx="213" cy="188" r="42" fill="none" stroke="#f4b92f" stroke-width="4"/><circle class="wave" cx="213" cy="188" r="42" fill="none" stroke="#fff" stroke-width="3"/><g stroke="#37712a" fill="none" stroke-linecap="round">${[20,60,100,300,340,376].map(x=>tuft(x,152,1)).join('')}</g></svg></div>`;
+const sack=c=>`<svg viewBox="0 0 54 64" aria-hidden="true"><path d="M8 6h38l4 8-3 42q-20 7-40 0L4 14z" fill="${c}"/><path d="M8 6h38l4 8H4z" fill="#0003"/><rect x="13" y="24" width="28" height="20" rx="3" fill="#fff"/><path d="M18 31h18M18 37h12" stroke="${c}" stroke-width="3"/></svg>`;
+
+/* ---------- หน้าจอ ---------- */
+const scale=(k,v)=>{const p=P[k],R=p.max-p.min,c=[p.min,Math.max(p.min,p.cut[0]),Math.min(p.max,p.cut[1]),p.max];let h='';for(let i=0;i<3;i++){const w=(c[i+1]-c[i])/R*100;if(w>0)h+=`<i class="z${p.z[i]}" style="width:${w}%"></i>`}
+ return`<span class="scale">${h}<b style="left:${Math.max(2,Math.min(98,(v-p.min)/R*100))}%"></b></span>`};
+const head=(t,s,r='')=>`<div class="head"><button data-a="back" aria-label="ย้อนกลับ">${ic.back}</button><div><h2>${esc(t)}</h2>${s?`<p class="sm mut">${esc(s)}</p>`:''}</div>${r}</div>`;
+const chip=()=>`<button class="chip" data-a="tab" data-v="device"><i class="dot ${dev?'':'off'}"></i>${dev?(dev.demo?'เครื่องจำลอง':'เชื่อมต่อแล้ว'):'ยังไม่ต่อเครื่อง'}</button>`;
+const plotRow=(p,sub)=>{const l=last(p);return`<button class="plot" data-a="plot" data-v="${esc(p.id)}">${pic(p.crop)}<span><h3>${esc(p.name)}</h3><span class="sm mut">${esc(CROPS[p.crop].name)} ${f(p.rai,1)} ไร่</span><br><span class="sm ${l?'tone'+(headline(l.v)=='ดินสมบูรณ์ดี'?1:0):'mut'}">${l?`${headline(l.v)} (${ago(l.t)})`:'ยังไม่เคยตรวจ'}</span></span>${ic.go}</button>`};
+const V={
+home(){const p=plot(S.sel);if(!p)return`<section class="hero">${scene('พร้อม')}<div class="top"><div><h1>รู้ดิน</h1></div>${chip()}</div><div class="under"><h2>รู้ว่าดินขาดอะไร ก่อนซื้อปุ๋ย</h2><p>กรอกค่าดินของแปลงคุณ แล้วแอปจะเทียบกับตารางปุ๋ยของกรมวิชาการเกษตร</p><button class="btn g" data-a="tab" data-v="plots">เพิ่มแปลงแรก</button></div></section>
+<div class="pad"><div class="why"><h3>ยังไม่มีค่าดินใช่ไหม</h3><p class="sm">ส่งดินให้กรมพัฒนาที่ดินวิเคราะห์ได้ฟรี ใช้เวลาราว 30 วันทำการ <a href="https://osd101.ldd.go.th/osdlab" target="_blank" rel="noopener" style="color:var(--leaf);font-weight:600">ยื่นคำขอออนไลน์</a></p></div><button class="lnk" data-a="tab" data-v="refs">ดูเอกสารที่แอปใช้</button><button class="lnk" data-a="reseed">ดูตัวอย่างหน้าผล</button></div>`;const l=last(p);
+ return`<section class="hero">${scene(l?'pH '+fv('ph',l.v.ph):'รอวัด')}<div class="top"><div><h1>รู้ดิน</h1><p class="sm">${new Date().toLocaleDateString('th-TH',{weekday:'long',day:'numeric',month:'long'})}</p></div>${chip()}</div>
+<div class="under"><div><p class="sm">${esc(p.name)}${l?' ตรวจ'+(ago(l.t)=='วันนี้'||ago(l.t)=='เมื่อวาน'?'':'เมื่อ ')+ago(l.t):''}</p><h2>${l?headline(l.v):'แปลงนี้ยังไม่เคยตรวจดิน'}</h2></div>
+${l?`<div class="npk">${[nk(l.v),'p','k'].map(k=>`<button data-a="open" data-v="${k}"><small>${P[k].n.split(' ')[0]}</small><span class="num" ${l.est?.[k]!=null?'style="font-size:18px"':''}>${val(l,k)}</span><small>${l.v[k]==null?'ไม่มีค่า':l.est?.[k]!=null?P[k].u:lab(k,l.v[k])}</small></button>`).join('')}</div>
+<div class="fact">${['ph','ec','m','c'].map(k=>`<span>${P[k].s}<b>${fv(k,l.v[k])}</b>${l.v[k]==null?'ไม่มีค่า':P[k].u||lab(k,l.v[k])}</span>`).join('')}</div>
+<button class="btn g" data-a="result" data-v="fert">ดูสูตรปุ๋ยแปลงนี้</button>`:`<button class="btn g" data-a="test">เริ่มตรวจแปลงนี้</button>`}</div></section>
+<div class="pad"><div class="row sp"><h2>แปลงของฉัน</h2><button class="lnk" data-a="tab" data-v="plots">จัดการแปลง</button></div><div class="plots">${S.plots.map(p=>plotRow(p)).join('')}</div>${S.sample?'<div class="why"><h3>กำลังดูข้อมูลตัวอย่าง</h3><p class="sm">ไม่ใช่ดินจริง</p><button class="btn" style="margin-top:10px" data-a="unseed">ออกจากตัวอย่าง</button></div>':''}</div>`},
+plots(){if(U.plot)return V.detail();
+ return`<div class="pad"><h1>แปลงของฉัน</h1><div class="plots">${S.plots.map(p=>plotRow(p)).join('')}</div>${U.add?`<form id="addf" class="pad why" style="padding:16px"><h3>เพิ่มแปลงใหม่</h3><label>ชื่อแปลง<input id="pn" required maxlength="40" placeholder="เช่น นาหลังวัด"></label><div class="two"><label>ขนาด (ไร่)<input id="pr" type="number" min="0.1" step="0.1" value="1" required></label><label>พืชที่ปลูก<select id="pc">${Object.entries(CROPS).map(([i,c])=>`<option value="${i}">${c.name}${c.eg?' '+c.eg:''}</option>`).join('')}</select></label></div><button class="btn">บันทึกแปลง</button></form>`:`<button class="btn o" data-a="add">${ic.plus}เพิ่มแปลง</button>`}</div>`},
+detail(){const p=plot(U.plot);
+ return head(p.name,`${CROPS[p.crop].name} ${f(p.rai,1)} ไร่`)+`<div class="pad" style="padding-top:8px">
+<div class="why" style="display:grid;gap:12px"><div class="row"><span class="tone1">${ic.pin}</span><div class="grow"><h3>${p.lat?`${p.lat.toFixed(5)}, ${p.lng.toFixed(5)}`:'ยังไม่มีพิกัดแปลง'}</h3>${p.lat?`<p class="sm mut">${esc(p.gsrc||'บันทึกตอนตรวจดิน')}</p>`:''}</div>${p.lat?`<a class="lnk" href="https://www.google.com/maps?q=${p.lat},${p.lng}" target="_blank" rel="noopener">ดูแผนที่</a>`:''}</div>
+${canGps()?`<button class="btn o" data-a="here" ${U.loc?'disabled':''}>${U.loc?'กำลังจับพิกัด…':p.lat?'จับพิกัดใหม่ที่จุดนี้':'ใช้ตำแหน่งที่ยืนอยู่'}</button>`:''}
+<details ${canGps()||p.lat?'':'open'}><summary class="lnk">${canGps()?'ใส่พิกัดวิธีอื่น':'ใส่พิกัดแปลง'}</summary><div style="display:grid;gap:12px;margin-top:8px"><form id="geof" style="display:grid;gap:8px"><label class="sm" for="geo">วางพิกัดจาก Google Maps<input id="geo" required autocomplete="off" placeholder="16.65120, 103.29810"></label><p class="sm mut">ใน Google Maps แตะค้างที่แปลงให้หมุดขึ้น แล้วคัดลอกตัวเลขพิกัด</p><button class="btn o">บันทึกพิกัด</button></form><label class="lnk" for="gpic" style="display:flex;align-items:center;min-height:44px">หรือเลือกรูปที่ถ่ายในแปลง<input class="file" id="gpic" type="file" accept="image/jpeg,image/*"></label>${canGps()?'':'<p class="sm mut">ลิงก์นี้ไม่เปิดให้แอปขอตำแหน่งจากมือถือโดยตรง</p>'}</div></details></div>
+<button class="btn" data-a="test" data-v="${esc(p.id)}">${ic.probe}ตรวจดินแปลงนี้</button>
+${p.tests.length?`<div><h2>ค่าดินเปลี่ยนไปอย่างไร</h2></div><div class="chips">${['ph','n','om','p','k','ec'].map(k=>`<button data-a="hist" data-v="${k}" aria-pressed="${U.hist==k}">${P[k].s}</button>`).join('')}</div><svg class="chart" id="hist" role="img" aria-label="กราฟประวัติ ${P[U.hist].n}"></svg>
+<div><h2>ประวัติการตรวจ</h2>${p.tests.map((t,i)=>`<button class="goal" data-a="result" data-p="${esc(p.id)}" data-i="${i}"><span class="tone1">${ic.probe}</span><span><h3>${date(t.t)}</h3><span class="sm mut">${headline(t.v)}</span></span>${ic.go}</button>`).reverse().join('')}</div>`:'<p class="mut">ยังไม่มีผลตรวจ กดปุ่มด้านบนเพื่อวัดครั้งแรก</p>'}
+<form id="labf" class="why" style="display:grid;gap:12px;padding:16px"><div><h3>ผลวิเคราะห์จากแล็บ</h3><p class="sm mut">แอปจะใช้ค่าเหล่านี้คิดสูตรปุ๋ยแทนค่าจากหัววัด</p></div><div class="three">${[['om','อินทรียวัตถุ %'],['p','P มก./กก.'],['k','K มก./กก.']].map(a=>`<label class="sm" style="align-content:end">${a[1]}<input id="lab-${a[0]}" type="number" min="0" ${a[0]=='om'?'max="20"':''} step="any" inputmode="decimal" required value="${p.lab?.[a[0]]??''}"></label>`).join('')}</div><button class="btn">บันทึกผลแล็บ</button>${p.lab?'<button type="button" class="lnk" data-a="dellab">ลบผลแล็บ กลับไปใช้หัววัด</button>':''}</form>
+<label>เคยจ่ายค่าปุ๋ยไร่ละกี่บาทต่อรอบ<input id="spent" type="number" inputmode="numeric" min="0" value="${p.spent??''}" placeholder="ใช้เทียบว่าประหยัดได้เท่าไร"></label>
+<button class="lnk tone2" data-a="delp">${U.del?'กดอีกครั้งเพื่อยืนยันการลบแปลงและประวัติ':'ลบแปลงนี้'}</button></div>`},
+result(){const p=plot(U.res.p),t=p.tests[U.res.i],v=t.v,tex=t.tex||p.tex,ev=eff(p,v),rk=rank(ev,tex),cid=U.crop||p.crop;let b='';
+ if(U.seg=='soil')b=`<div><h1>${headline(v)}</h1>${t.ai?.advice?`<p style="margin-top:6px">${esc(t.ai.advice)}</p>`:''}</div>
+${t.ai||t.photo?`<div class="row why" style="align-items:start">${t.photo?`<img src="${esc(t.photo)}" alt="ภาพดินที่ถ่าย" width="76" height="76" style="border-radius:14px;object-fit:cover">`:''}<div><h3>${TEX[tex]}${t.ai?.color?', '+esc(t.ai.color):''}</h3><p class="sm mut">${esc(t.ai?.note||'เนื้อดินที่ผู้ใช้เลือก')}</p></div></div>`:''}
+<div>${has(v).map(k=>`<button class="par" data-a="ex" data-v="${k}" aria-expanded="${U.open==k}"><span class="row sp"><span>${P[k].n}</span><span class="tone${tone(k,v[k])}" style="font-weight:600">${lab(k,v[k])}</span></span><span class="num">${val(t,k)} <span class="sm mut" style="font-weight:500">${t.est?.[k]!=null?RNG[k][t.est[k]]+' ':''}${P[k].u}</span></span>${scale(k,v[k])}</button>${U.open==k?`<p class="why sm" style="margin-top:10px">${P[k].why}</p>`:''}`).join('')}</div>
+<button class="btn" data-a="seg" data-v="crop">ดูพืชที่เหมาะกับดินนี้</button>`;
+ if(U.seg=='crop'){const x=rk[0],n=rk.filter(x=>x.g<2).length,src=i=>{const F=CROPS[i].fit;return F&&REFS.find(z=>z[0]==(F.src||CROPS[i].src))},list=x=>x.c.map(c=>`<span class="tone${c.ok?1:0}">${c.ok?'ผ่าน':'ไม่ผ่าน'}</span> ${c.n} ${c.val} <span class="mut">(เกณฑ์ ${c.want})</span>`).join('<br>');
+ b=`<div><h1>${n?'ดินนี้ตรงเกณฑ์พืชอะไร':'ยังไม่มีพืชที่ตรงเกณฑ์'}</h1><p class="mut">เทียบค่าดินกับเกณฑ์ดินที่เหมาะสมของกรมวิชาการเกษตรทีละข้อ</p></div>
+<button class="best" data-a="fert" data-v="${x.id}">${pic(x.id)}<span><span class="sm">${GR[x.g]}</span><h2 style="font-size:25px">${CROPS[x.id].name}</h2><b class="d">ผ่าน ${x.ok} จาก ${x.c.length} ข้อ</b></span></button><p class="why sm">${list(x)}</p>
+<div>${rk.slice(1).map(x=>`<button class="crop" data-a="fert" data-v="${x.id}">${pic(x.id)}<span><h3>${CROPS[x.id].name}</h3><span class="tone${[1,0,2,3][x.g]}" style="font-weight:600">${GR[x.g]}${x.c.length?` (${x.ok}/${x.c.length})`:''}</span><br><span class="sm">${x.c.length?list(x):'<span class="mut">ดูสูตรปุ๋ยได้ แต่แอปไม่ตัดสินว่าดินเหมาะหรือไม่</span>'}</span></span></button>`).join('')}</div>
+<p class="why sm">ที่มา: <a href="${esc(encodeURI(DOA))}" target="_blank" rel="noopener" style="color:var(--leaf)">กรมวิชาการเกษตร พืชไร่เศรษฐกิจ</a> ส่วนผักกินผลใช้<a href="${esc(encodeURI(src('veg')[4]))}" target="_blank" rel="noopener" style="color:var(--leaf)">เกณฑ์ดินของมะเขือเทศ</a> เกณฑ์นี้ดูเฉพาะดิน ไม่รวมน้ำ ฝน พันธุ์ และราคาผลผลิต</p>`}
+ if(U.seg=='fert'&&!full(ev)){const c=CROPS[cid],g=GEN[cid]?.(tex),am=amend(ev,tex,cid);
+ b=`<div><h1>สูตรปุ๋ยสำหรับ${c.name}</h1>${c.eg?`<p class="mut">${c.eg}</p>`:''}</div>
+<div class="chips">${Object.entries(CROPS).map(([i,c])=>`<button data-a="fert" data-v="${i}" aria-pressed="${i==cid}">${c.name}</button>`).join('')}</div>
+<div class="why"><h3>ยังคิดสูตรเฉพาะแปลงไม่ได้</h3><p class="sm">ตารางปุ๋ยของราชการต้องใช้อินทรียวัตถุ P และ K จากผลวิเคราะห์ดิน${v.n!=null?' ค่า N จากหัววัดใช้แทนอินทรียวัตถุไม่ได้':''}</p><button class="btn" style="margin-top:12px" data-a="${v.n!=null?'labin':'refill'}">ใส่ผลวิเคราะห์ดิน</button></div>
+${g?`<div><h2>ระหว่างนี้ใช้อัตราทั่วไปของกรมการข้าว</h2><p class="mut">สำหรับ${tex=='clay'?'ดินเหนียว':'ดินร่วนและดินทราย'} เลขตัวหน้าคืออัตราปกติ ตัวหลังคืออัตราเมื่ออยากได้ผลผลิตเพิ่ม</p></div><div class="tl">${g.map((x,i)=>`<div><p><b>${RT[0][i]}</b><br>${x[0]} อัตรา ${x[1]} กก./ไร่</p></div>`).join('')}</div><a class="sm" style="color:var(--leaf)" href="${REFS.find(x=>x[0]==(cid=='rice2'?'rkb2':'rkb'))[4]}" target="_blank" rel="noopener">ที่มา: กรมการข้าว คำแนะนำทั่วไปสำหรับพันธุ์${c.name}</a>`:''}
+${am.length?`<div><h2 style="margin-bottom:12px">ปรับปรุงดิน</h2><div class="tl">${am.map(a=>`<div><p><b>${a[0]}</b><br><span class="mut">${a[1]}</span></p></div>`).join('')}</div></div>`:''}`}
+ else if(U.seg=='fert'){const m=mix(cid,ev),c=CROPS[cid],am=amend(ev,tex,cid),tl=c.plan(m.q,{a:m.u,g:m.g},tex),src=REFS.find(x=>x[0]==c.src),sv=p.spent&&m.cost!=null?p.spent-m.cost:0,lo=t.est?need(cid,{...ev,...Object.fromEntries(Object.entries(t.est).map(([k,i])=>[k,LOW[k][i]]))}):null,rg=(a,b)=>a==b?a:`${a}-${b}`;
+ const bag=[['18-46-0',m.d,'#c98d17'],[m.un,m.u,'#2f7fb0'],['0-0-60',m.m,'#b5452f']].filter(b=>b[1]>.05);
+ b=`<div><h1>สูตรปุ๋ยสำหรับ${c.name}</h1><p class="mut">ธาตุอาหารที่ต้องเติม N ${m.q.n} P₂O₅ ${m.q.p} K₂O ${m.q.k} กก./ไร่</p><p class="sm" style="margin-top:6px">ที่มา: <a href="${esc(encodeURI(src[4]))}" target="_blank" rel="noopener" style="color:var(--leaf);font-weight:600">${src[1]} ${c.tb||''}</a></p></div>
+<div class="chips">${Object.entries(CROPS).map(([i,c])=>`<button data-a="fert" data-v="${i}" aria-pressed="${i==cid}">${c.name}</button>`).join('')}</div>
+<div class="why row"><span class="tone${p.lab||v.om!=null&&!t.est?1:0}">${p.lab||v.om!=null&&!t.est?ic.ok:ic.lab}</span><div class="grow"><h3>${v.om!=null?(t.est?'คิดจากระดับที่เลือก เป็นค่าประมาณ':'คิดจากค่าที่กรอก'):p.lab?'คิดจากผลแล็บของแปลงนี้':'คิดจากหัววัด เป็นค่าประมาณ'}</h3><p class="sm mut">${v.om!=null?`อินทรียวัตถุ ${val(t,'om')}${t.est?.om!=null?'':'%'} P ${val(t,'p')} K ${val(t,'k')}`:p.lab?`อินทรียวัตถุ ${p.lab.om}% P ${p.lab.p} K ${p.lab.k} มก./กก.`:'ใส่ผลแล็บเพื่อให้ได้สูตรตามตารางราชการ'}</p></div>${v.om!=null?'<button class="lnk" data-a="refill">แก้ค่า</button>':`<button class="lnk" data-a="labin">${p.lab?'แก้ไข':'ใส่ผลแล็บ'}</button>`}</div>
+${lo&&(lo.n!=m.q.n||lo.p!=m.q.p||lo.k!=m.q.k)?`<p class="why sm">ระดับที่เลือกกว้างกว่าช่วงในตาราง อัตราจริงอาจเป็น N ${rg(m.q.n,lo.n)} P₂O₅ ${rg(m.q.p,lo.p)} K₂O ${rg(m.q.k,lo.k)} แอปแสดงอัตราต่ำสุดเพื่อไม่ให้ใส่เกิน ใส่ตัวเลขจริงแล้วจะได้อัตราเดียว</p>`:''}<div class="bags">${bag.map(b=>`<div class="bag">${sack(b[2])}<div><h3>ปุ๋ย ${b[0]}</h3><p class="sm mut">${f(b[1],1)} กก. ต่อไร่</p></div><div style="text-align:end"><span class="num" style="font-size:24px;font-weight:700">${f(b[1]*p.rai,1)} กก.</span><p class="sm mut">${f(b[1]*p.rai/50,1)} กระสอบ</p></div></div>`).join('')}</div>
+${m.cost==null?`<div class="why"><h3>อยากรู้ค่าปุ๋ยไหม</h3><p class="sm mut">ใส่ราคาจากร้านใกล้บ้าน บาทต่อกระสอบ 50 กก.</p>`:`<div class="save"><p>ค่าปุ๋ยทั้งแปลง ${f(p.rai,1)} ไร่</p><p class="num">${f(m.cost*p.rai)} บาท</p>${p.spent&&cid==p.crop?`<p>${sv>0?`ถูกกว่าที่เคยใส่ราว ${f(sv*p.rai)} บาทต่อรอบ`:`มากกว่าที่เคยใส่ราว ${f(-sv*p.rai)} บาท เพราะดินขาดธาตุอาหาร`}</p>`:''}<p class="sm">จากราคาที่คุณกรอก</p>`}<div class="three" style="margin-top:10px">${m.use.map(x=>`<label class="sm">${SP[x[0]]}<input id="pr-${x[0]}" data-price="${x[0]}" type="number" min="0" inputmode="numeric" placeholder="บาท" value="${S.price[x[0]]||''}"></label>`).join('')}</div></div>
+<div><h2 style="margin-bottom:12px">ใส่เมื่อไร</h2><div class="tl">${tl.map(x=>[x[0],[['18-46-0',m.d*x[1]],[m.un,m.u*x[2]],['0-0-60',m.m*x[3]]].filter(b=>b[1]>.05)]).filter(x=>x[1].length).map(x=>`<div><p><b>${x[0]}</b><br>${x[1].map(b=>`${b[0]} ${f(b[1],1)} กก.`).join(' + ')} ต่อไร่</p></div>`).join('')}</div>${c.pn?`<p class="sm mut">${c.pn}</p>`:''}</div>
+${am.length?`<div><h2 style="margin-bottom:12px">ปรับปรุงดิน</h2><div class="tl">${am.map(a=>`<div><p><b>${a[0]}</b><br><span class="mut">${a[1]}</span></p></div>`).join('')}</div></div>`:''}
+<p class="why sm">สูตรนี้เป็นคำแนะนำเบื้องต้นจากค่าดินที่กรอก ถามหมอดินหรือเกษตรอำเภอก่อนลงทุนก้อนใหญ่</p>
+<button class="btn o" data-a="say">${ic.say}ฟังคำแนะนำ</button>
+<button class="lnk" data-a="tab" data-v="refs">ดูแหล่งอ้างอิงทั้งหมด</button>`}
+ return head(p.name,'ตรวจเมื่อ '+date(t.t)+(t.demo?' (ค่าจำลอง)':t.manual?' (กรอกเอง)':''))+`<div class="pad" style="padding-top:8px"><div class="seg">${[['soil','ค่าดิน'],['crop','พืชที่เหมาะ'],['fert','สูตรปุ๋ย']].map(s=>`<button data-a="seg" data-v="${s[0]}" aria-pressed="${U.seg==s[0]}">${s[1]}</button>`).join('')}</div>${b}</div>`},
+manual(){const m=U.mf,p=plot(S.sel);return head('กรอกค่าดิน',p.name)+`<form id="manf" class="pad" style="padding-top:8px"><p class="mut">ใช้ค่าจากใบผลวิเคราะห์ดิน ถ้ารู้แค่ระดับจากชุดตรวจดิน กดเลือกช่วงได้ ค่าไหนไม่มีเว้นว่างไว้</p><p class="why sm">ยังไม่มีผลตรวจ เกษตรกรส่งดินให้กรมพัฒนาที่ดินวิเคราะห์ได้ฟรี ใช้เวลาราว 30 วันทำการ <a href="https://osd101.ldd.go.th/osdlab" target="_blank" rel="noopener" style="color:var(--leaf);font-weight:600">ยื่นคำขอออนไลน์</a></p>
+<label for="m-ph"><h3>กรด-ด่าง (pH)</h3><input id="m-ph" type="number" step="any" min="3" max="10" inputmode="decimal" required value="${esc(m.ph)}" placeholder="เช่น 5.5"></label>
+${[['om','อินทรียวัตถุ (%)','เช่น 0.8'],['p','ฟอสฟอรัส P (มก./กก.)','เช่น 8'],['k','โพแทสเซียม K (มก./กก.)','เช่น 45']].map(a=>`<div style="display:grid;gap:8px"><label for="m-${a[0]}"><h3>${a[1]}</h3><input id="m-${a[0]}" type="number" step="any" min="0" max="${a[0]=='om'?20:2000}" inputmode="decimal" value="${m['l_'+a[0]]!=null?'':esc(m[a[0]])}" placeholder="${a[2]}"></label><div class="seg">${RNG[a[0]].map((l,i)=>`<button type="button" data-a="lev" data-k="${a[0]}" data-v="${i}" aria-pressed="${m['l_'+a[0]]===i}">${l}</button>`).join('')}</div></div>`).join('')}
+<div><h3 style="margin-bottom:8px">บีบดินชื้นในมือแล้วเป็นแบบไหน</h3><div class="chips">${[['sand','ร่วนไม่จับก้อน'],['sandyloam','จับก้อนแต่แตกง่าย'],['loam','เป็นก้อนนุ่ม'],['clay','เหนียว ปั้นเส้นได้']].map(t=>`<button type="button" data-a="mtex" data-v="${t[0]}" aria-pressed="${(m.tex||p.tex)==t[0]}">${t[1]}</button>`).join('')}</div></div>
+<label for="m-ec"><h3>ความเค็ม EC (µS/cm)</h3><input id="m-ec" type="number" step="any" min="0" max="50000" inputmode="decimal" value="${esc(m.ec)}" placeholder="ไม่มีค่า เว้นว่างได้"></label>
+<button class="btn g">ดูผลวิเคราะห์</button></form>`},
+test(){if(U.step=='m')return V.manual();const s=U.step,h=head(['','เลือกแปลงและวิธีตรวจ','วัดค่าดิน 3 จุด','ถ่ายภาพและจับพิกัด','กำลังวิเคราะห์'][s],s<4?`ขั้นที่ ${s} จาก 3`:'')+`<div class="steps" style="grid-template-columns:repeat(3,1fr)">${[1,2,3].map(i=>`<i class="${i<=s?'on':''}"></i>`).join('')}</div>`;
+ if(s==1)return h+`<div class="pad"><div class="pick">${S.plots.map(p=>`<button data-a="sel" data-v="${esc(p.id)}" aria-pressed="${S.sel==p.id}">${pic(p.crop)}<span><h3>${esc(p.name)}</h3><span class="sm mut">${CROPS[p.crop].name} ${f(p.rai,1)} ไร่</span></span><span class="tone1">${S.sel==p.id?ic.ok:''}</span></button>`).join('')}</div>
+${dev?'':`<button class="btn g" data-a="manual">กรอกค่าดินเอง</button><p class="sm mut" style="margin-top:-8px">ยังไม่มีเครื่องวัดก็รู้ผลได้ ใช้ค่าจากใบผลวิเคราะห์ดิน</p>`}
+${dev?`<div class="why row"><span class="tone1">${ic.dev}</span><div class="grow"><h3>${esc(dev.name)}</h3><p class="sm mut">${dev.demo?'ค่าที่ได้เป็นค่าจำลอง ไม่ใช่ดินจริง':'พร้อมวัด'}</p></div></div><button class="btn" data-a="step" data-v="2">ไปวัดค่าดิน</button><button class="lnk" data-a="manual">กรอกค่าดินเอง</button>`:`<button class="btn o" data-a="ble">${ic.dev}เชื่อมต่อเครื่องวัด</button><button class="lnk" style="text-align:center" data-a="demo">ลองด้วยเครื่องจำลอง</button>`}</div>`;
+ if(s==2){const n=U.reps.length,v=U.live||(n?avg():null);return h+`<div style="margin-top:16px">${digs(U.busy,v?'pH '+fv('ph',v.ph):'พร้อม')}<div class="live">${KEYS.map(k=>`<div><span>${P[k].s}</span><b id="lv-${k}">${v?fv(k,v[k]):'–'}</b><span>${P[k].u||'&nbsp;'}</span></div>`).join('')}</div></div>
+<div class="pad"><div class="reps">${[0,1,2].map(i=>`<div class="${i==n?'now':''}"><span class="sm mut">จุดที่ ${i+1}</span><br><b class="d">${U.reps[i]?'pH '+fv('ph',U.reps[i].ph):i==n?(U.busy?'กำลังอ่าน':'รอวัด'):'–'}</b></div>`).join('')}</div>
+${n<3?`<p>${n?'ถอนหัววัด เช็ดให้สะอาด แล้วเสียบจุดถัดไปห่างราว 1 เมตร':'เสียบหัววัดให้เข็มจมดินสนิททั้งสามแท่ง แล้วกดอ่านค่า'}</p><button class="btn g" data-a="read" ${U.busy?'disabled':''}>${U.busy?'กำลังอ่านค่า…':`อ่านค่าจุดที่ ${n+1}`}</button>`:`${avg().m<20?'<p class="why tone0">ดินค่อนข้างแห้ง ค่าอาจเพี้ยน ควรวัดใหม่ตอนดินชื้น</p>':spread()?'<p class="why tone0">ค่า pH สามจุดต่างกันมาก ลองวัดใหม่ให้เข็มจมสนิททุกครั้ง</p>':'<p class="why">ครบ 3 จุดแล้ว ตัวเลขด้านบนคือค่าเฉลี่ย</p>'}<button class="btn" data-a="step" data-v="3">ไปถ่ายภาพดิน</button><button class="lnk" data-a="redo">วัดใหม่ทั้งหมด</button>`}</div>`}
+ if(s==3)return h+`<div class="pad"><label class="shot" for="cam">${U.photo?`<img src="${U.photo}" alt="ภาพดินที่เลือก">`:`<span style="padding:20px">${ic.cam.replace('class="i"','class="i" style="width:52px;height:52px"')}<br><b class="d" style="font-size:19px">แตะเพื่อถ่ายภาพดิน</b><br><span class="sm">ถ่ายกลางแจ้ง ห่าง 30 ซม. ให้เห็นก้อนดินชัด</span></span>`}<input id="cam" type="file" accept="image/*" capture="environment"></label>
+${dev?.demo?'<button class="lnk" data-a="fake">ใช้ภาพตัวอย่าง</button>':''}
+<div><h3 style="margin-bottom:8px">บีบดินชื้นในมือแล้วเป็นแบบไหน</h3><div class="chips">${[['sand','ร่วนไม่จับก้อน'],['sandyloam','จับก้อนแต่แตกง่าย'],['loam','เป็นก้อนนุ่ม'],['clay','เหนียว ปั้นเส้นได้']].map(t=>`<button data-a="tex" data-v="${t[0]}" aria-pressed="${U.tex==t[0]}">${t[1]}</button>`).join('')}</div><p class="sm mut" style="margin-top:8px">${U.tex?'เลือกเป็น'+TEX[U.tex]:'ถ้าไม่แน่ใจ ข้ามได้ แอปจะใช้ผลจากภาพหรือข้อมูลแปลงเดิม'}</p></div>
+<div class="row why"><span class="tone1">${ic.pin}</span><div class="grow"><h3>${U.gps?.none?'จับ GPS ไม่ได้':U.gps?`${U.gps.lat.toFixed(5)}, ${U.gps.lng.toFixed(5)}`:'กำลังจับพิกัด…'}</h3><p class="sm mut">${U.gps?U.gps.src:'รอสัญญาณ GPS'}</p></div></div>
+<button class="btn" data-a="analyse" ${U.photo||U.tex||p0().tex?'':'disabled'}>วิเคราะห์ดิน</button></div>`;
+ return h+`<div class="pad"><h1>รอสักครู่</h1><div class="think">${['ปรับแก้ค่าด้วยสมการสอบเทียบ','ดูเนื้อดินและสีดินจากภาพ','เทียบความต้องการธาตุอาหารของพืช'].map((x,i)=>`<div>${i<U.an?`<span class="tone1">${ic.ok}</span>`:i==U.an?'<span class="spin"></span>':`<span class="mut">${ic.wait}</span>`}<span>${x}</span></div>`).join('')}</div>${U.an==1&&sampler?'<p class="sm mut">AI ใช้เวลาดูภาพราวครึ่งนาที ครั้งแรกจะมีหน้าต่างขออนุญาต</p><button class="lnk" data-a="skip">ข้ามการดูภาพ</button>':''}</div>`},
+refs(){return head('ข้อมูลอ้างอิง','เอกสารที่รองรับตัวเลขในแอป')+`<div class="pad" style="padding-top:8px"><div>${REFS.map(x=>`<a class="goal" style="color:inherit;text-decoration:none;align-items:start" href="${esc(encodeURI(x[4]))}" target="_blank" rel="noopener"><span class="tone${x[5]}">${x[5]?ic.ok:ic.wait}</span><span><h3>${x[1]}</h3><span>${x[2]}</span><br><span class="sm mut">${x[3]}</span></span>${ic.go}</a>`).join('')}</div>
+<div><h2>ส่วนที่เอกสารยังไม่ครอบคลุม</h2><p class="mut">เกณฑ์ว่าดินแบบไหนเหมาะกับข้าว และ pH ที่ต้องใส่ปูนในนาข้าว ยังไม่พบในเอกสารที่ใช้ แอปจึงไม่ตัดสินให้<br>เกณฑ์ดินของผักกินผลมาจากมะเขือเทศอย่างเดียว<br>สัดส่วนแบ่งใส่ปุ๋ยของข้าวและผัก แอปแบ่งครึ่งเอง<br>เกณฑ์ความเค็มในเอกสารวัดจากน้ำสกัดดินอิ่มตัว ค่าจากหัววัดหรือวิธีอื่นใช้เทียบได้คร่าว ๆ<br>ค่า N P K จากหัววัดยังไม่ใช้คิดสูตร จนกว่าจะสอบเทียบกับแล็บ</p></div></div>`},
+lab(){const ph=errs('ph'),ec=errs('ec'),R=k=>regress(S.cal[k])?.r,sc=sat(),N=S.survey.length;
+ const G=[['ph','pH คลาดเคลื่อนไม่เกิน ±0.5',ph?'±'+ph.avg.toFixed(2):'–',ph&&ph.avg<=.5],['ec','EC คลาดเคลื่อนไม่เกิน 10%',ec?ec.avg.toFixed(1)+'%':'–',ec&&ec.avg<=10],...['n','p','k'].map(k=>[k,`${P[k].s} สัมพันธ์กับแล็บ r ไม่ต่ำกว่า 0.70`,R(k)!=null?R(k).toFixed(2):'–',R(k)>=.7]),['sv','เกษตรกรพอใจไม่ต่ำกว่า 80%',N?sc.toFixed(0)+'%':'–',N>=20&&sc>=80]];
+ const k=U.cal,g=k!='sv'&&regress(S.cal[k]);
+ return`<div class="pad"><div><h1>ทดสอบความแม่นยำ</h1><p class="mut">เทียบค่าจากเครื่องกับผลห้องปฏิบัติการ ตามสมมติฐานของโครงการ</p>${S.sample?'<p class="why sm" style="margin-top:10px">ตัวเลขชุดนี้เป็นตัวอย่าง ยังไม่ใช่ผลทดสอบจริงของโครงการ</p>':''}</div>
+<div>${G.map(x=>{const n=x[0]=='sv'?N:S.cal[x[0]].length,w=x[0]=='sv'?20:10;return`<button class="goal" data-a="cal" data-v="${x[0]}" aria-expanded="${U.cal==x[0]}"><span class="tone${x[3]&&n>=w?1:0}">${x[3]&&n>=w?ic.ok:ic.wait}</span><span><h3>${x[1]}</h3><span class="sm mut">${n>=w?`ครบ ${n} ${w==20?'คน':'จุด'}`:`เก็บแล้ว ${n} จาก ${w} ${w==20?'คน':'จุด'}`}</span></span><span class="num">${x[2]}</span></button>`}).join('')}</div>
+${k=='sv'?`<div><h2>แบบประเมินความพึงพอใจ</h2><p class="mut">ให้เกษตรกรกดคะแนน 1 น้อยที่สุด ถึง 5 มากที่สุด</p></div>${['เครื่องวัดพกพาสะดวก','แอปใช้งานง่าย','ผลตรวจเข้าใจง่าย','คำแนะนำนำไปใช้ได้จริง','อยากใช้ต่อหรือแนะนำเพื่อนบ้าน'].map((q,i)=>`<div><h3 style="margin-bottom:6px">${q}</h3><div class="rate">${[1,2,3,4,5].map(n=>`<button data-a="rate" data-q="${i}" data-v="${n}" aria-pressed="${U.ans[i]==n}" aria-label="${q} ${n} คะแนน">${n}</button>`).join('')}</div></div>`).join('')}<button class="btn" data-a="vote" ${[0,1,2,3,4].every(i=>U.ans[i])?'':'disabled'}>บันทึกคนที่ ${N+1}</button>`
+:`<div><h2>${P[k].n}</h2><p class="mut">${g?`สมการปรับแก้: ค่าแล็บ = ${g.a.toFixed(2)} + ${g.b.toFixed(3)} × ค่าเครื่อง`:'ต้องมีอย่างน้อย 2 จุดจึงจะสร้างสมการได้'}</p>${'npk'.includes(k)?'<p class="why sm" style="margin-top:10px">มีงานวิจัยพบว่าหัววัดแบบนี้อ่าน N P K ไม่ตรงกับแล็บ ถ้า r ต่ำกว่า 0.70 ให้คิดสูตรปุ๋ยจากผลแล็บ</p>':''}</div><svg class="chart" id="scat" style="height:260px" role="img" aria-label="กราฟค่าเครื่องเทียบค่าแล็บ ${P[k].n}"></svg>
+<div style="display:grid;gap:8px"><div class="pair sm mut"><span>จุดที่</span><span>เครื่องวัด</span><span>แล็บ</span><span></span></div>${S.cal[k].map((r,i)=>`<div class="pair"><b class="d">${i+1}</b><input id="d${i}" data-pair="${i},0" type="number" step="any" inputmode="decimal" value="${r[0]}" aria-label="จุดที่ ${i+1} ค่าเครื่อง"><input id="l${i}" data-pair="${i},1" type="number" step="any" inputmode="decimal" value="${r[1]}" aria-label="จุดที่ ${i+1} ค่าแล็บ"><button data-a="delpair" data-v="${i}" aria-label="ลบจุดที่ ${i+1}">${ic.x}</button></div>`).join('')}</div>
+<form id="pairf" class="pair"><b class="d">${S.cal[k].length+1}</b><input id="nd" type="number" step="any" inputmode="decimal" required placeholder="เครื่อง" aria-label="ค่าเครื่องจุดใหม่"><input id="nl" type="number" step="any" min="0.001" inputmode="decimal" required placeholder="แล็บ" aria-label="ค่าแล็บจุดใหม่"><button class="tone1" aria-label="เพิ่มจุด">${ic.plus}</button></form>`}
+<button class="btn o" data-a="csv">คัดลอกข้อมูลทั้งหมดเป็น CSV</button></div>`},
+device(){return`<div class="hero">${digs(false,dev?'พร้อม':'ปิดอยู่')}<div class="under" style="padding-top:12px"><h2>${dev?esc(dev.name):'ยังไม่ได้ต่อเครื่องวัด'}</h2><p>${dev?(dev.demo?'ใช้ค่าจำลองสำหรับสาธิต':'เชื่อมต่อผ่าน Bluetooth แล้ว'):'เปิดเครื่องวัด แล้วกดเชื่อมต่อ'}</p>${dev?`<button class="btn g" data-a="off">ตัดการเชื่อมต่อ</button>`:`<button class="btn g" data-a="ble">เชื่อมต่อเครื่องวัด</button><button class="lnk" style="color:#fff;text-align:center" data-a="demo">ใช้เครื่องจำลอง</button>`}</div></div>
+<div class="pad"><label class="row sp" style="display:flex;min-height:56px"><span class="grow"><h3>ปรับแก้ N P K ด้วยผลแล็บ</h3><span class="sm mut" style="font-weight:400">ใช้สมการจากหน้าทดสอบ เมื่อเก็บครบ 10 จุดและ r ไม่ต่ำกว่า 0.70${S.sample?' ตอนนี้ข้อมูลแล็บเป็นตัวอย่าง จึงยังไม่นำไปปรับค่าจริง':''}</span></span><input id="uc" type="checkbox" ${S.useCal?'checked':''} style="width:28px;height:28px;flex:none;accent-color:#2f8f5b"></label>
+<div><h2>สเปกชุดตรวจวัด</h2><p class="mut">หัววัด 7-in-1 แบบ Modbus RS485 ผ่าน MAX485 เข้า ESP32 จอ OLED 0.96 นิ้ว แบตเตอรี่ 18650 สองก้อน กล่องกันน้ำ IP65</p></div>
+<details><summary class="lnk">ข้อมูลสำหรับทีมเฟิร์มแวร์</summary><div class="why sm" style="overflow-wrap:anywhere">ชื่อเครื่องขึ้นต้นด้วย ${BLE.name}<br>Service ${BLE.svc}<br>Characteristic (notify, read) ${BLE.chr}<br>ข้อมูล 14 ไบต์ uint16 little-endian เรียงเป็น ความชื้น×10, อุณหภูมิ×10 (int16), EC, pH×10, N, P, K</div></details>
+<button class="btn o" data-a="tab" data-v="refs">ข้อมูลอ้างอิงของแอป</button><div><h2>ข้อมูลในเครื่องนี้</h2><p class="mut">ผลตรวจและพิกัดแปลงเก็บไว้ในเครื่องนี้เท่านั้น ถ้าล้างข้อมูลเบราว์เซอร์ ข้อมูลจะหาย${sampler?' ยกเว้นภาพดินและค่าดินที่ส่งให้ AI ดูเมื่อคุณอนุญาต':''}</p></div><button class="btn o" data-a="wipe">${U.wipe?'กดอีกครั้งเพื่อลบข้อมูลทั้งหมด':'ล้างข้อมูลทั้งหมด'}</button><button class="lnk" data-a="${S.sample?'unseed':'reseed'}">${S.sample?'ออกจากข้อมูลตัวอย่าง':'ดูข้อมูลตัวอย่าง'}</button></div>`}};
+
+/* ---------- กราฟ ---------- */
+function chart(){const h=$('#hist'),s=$('#scat');
+ if(h){const p=plot(U.plot),k=U.hist,a=p.tests.filter(t=>t.v[k]!=null),W=h.clientWidth,H=210,c=P[k],vs=a.map(t=>t.v[k]),lo=k=='ph'?4:0,hi=k=='ph'?8:Math.max(...vs,c.cut[0]||0)*1.25,x=i=>a.length<2?W/2:34+i*(W-68)/(a.length-1),y=v=>H-34-(v-lo)/(hi-lo)*(H-70);h.setAttribute('viewBox',`0 0 ${W} ${H}`);if(!a.length){h.innerHTML=`<text x="${W/2}" y="100" text-anchor="middle">ยังไม่มีค่านี้ในประวัติ</text>`;return}
+  const band=k=='ec'?'':`<rect x="0" width="${W}" y="${y(Math.min(hi,c.cut[1]))}" height="${Math.max(0,y(c.cut[0])-y(Math.min(hi,c.cut[1])))}" fill="var(--panel)" rx="8"/><text x="8" y="${y(Math.min(hi,c.cut[1]))+17}">${c.l[1]}</text>`;
+  h.innerHTML=band+`<polyline points="${a.map((t,i)=>x(i)+','+y(t.v[k])).join(' ')}" fill="none" stroke="var(--ok)" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>`+a.map((t,i)=>`<circle cx="${x(i)}" cy="${y(t.v[k])}" r="7" fill="var(--bg)" stroke="var(--ok)" stroke-width="4"/>${a.length<7||i==a.length-1?`<text x="${x(i)}" y="${y(t.v[k])-15}" text-anchor="middle" style="fill:var(--ink);font-weight:700;font-size:16px">${fv(k,t.v[k])}</text>`:''}${a.length<5||i==0||i==a.length-1?`<text x="${x(i)}" y="${H-6}" text-anchor="middle">${date(t.t)}</text>`:''}`).join('')}
+ if(s){const a=S.cal[U.cal],W=s.clientWidth,H=260;s.setAttribute('viewBox',`0 0 ${W} ${H}`);if(!a.length){s.innerHTML='';return}const all=a.flat(),lo0=Math.min(...all),hi0=Math.max(...all),pd=(hi0-lo0)*.08||1,lo=lo0-pd,hi=hi0+pd,x=v=>42+(v-lo)/(hi-lo)*(W-54),y=v=>H-42-(v-lo)/(hi-lo)*(H-56),g=regress(a);
+  s.innerHTML=`<path d="M42 8V${H-42}H${W-8}" fill="none" stroke="var(--line)" stroke-width="2"/><path d="M${x(lo)} ${y(lo)}L${x(hi)} ${y(hi)}" stroke="var(--mut)" stroke-dasharray="4 6" stroke-width="1.5"/>${g?`<path d="M${x(lo0)} ${y(g.a+g.b*lo0)}L${x(hi0)} ${y(g.a+g.b*hi0)}" stroke="var(--rice)" stroke-width="4" stroke-linecap="round"/>`:''}${a.map(r=>`<circle cx="${x(r[0])}" cy="${y(r[1])}" r="6.5" fill="var(--ok)" stroke="var(--bg)" stroke-width="2"/>`).join('')}<text x="${W-8}" y="${H-22}" text-anchor="end">ค่าจากเครื่องวัด</text><text x="50" y="20">ค่าจากแล็บ</text><text x="42" y="${H-22}">${f(lo0,1)}</text><text x="36" y="${y(hi0)+5}" text-anchor="end">${f(hi0,1)}</text><text x="${W-8}" y="${H-4}" text-anchor="end">เส้นประ: ตรงกันพอดี เส้นทอง: สมการปรับแก้</text>`}}
+if(window.ResizeObserver){const ro=new ResizeObserver(chart);ro.observe($('#view'))}else addEventListener('resize',chart);
+
+const TABS=[['home','หน้าแรก',ic.home],['plots','แปลง',ic.field],['test','ตรวจดิน',ic.probe],['lab','ทดสอบ',ic.lab],['device','เครื่องวัด',ic.dev]];
+function draw(top){const v=$('#view'),y=v.scrollTop;v.innerHTML=U.res?V.result():V[U.tab]();v.scrollTop=top?0:y;
+ $('#tabs').hidden=U.tab=='test'&&!U.res;$('#tabs').innerHTML=TABS.map(t=>`<button class="${t[0]=='test'?'go':''}" data-a="${t[0]=='test'?'test':'tab'}" data-v="${t[0]=='test'?'':t[0]}" ${U.tab==t[0]?'aria-current="page"':''}>${t[0]=='test'?`<span>${t[2]}</span>`:t[2]}${t[1]}</button>`).join('');chart()}
+function go(tab){clearInterval(timer);window.speechSynthesis?.cancel();Object.assign(U,{tab,plot:null,res:null,add:0,del:0,wipe:0,rs:0,busy:0});if(tab!='test')U.live=null;try{history.replaceState(null,'','#'+tab)}catch(e){}draw(1)}
+let tt;const toast=s=>{const t=$('#toast');t.textContent=s;t.className='on';clearTimeout(tt);tt=setTimeout(()=>t.className='',2200)};
+const avg=()=>{const o={};KEYS.forEach(k=>o[k]=U.reps.reduce((a,r)=>a+r[k],0)/U.reps.length);return o};
+const spread=()=>{const a=U.reps.map(r=>r.ph);return Math.max(...a)-Math.min(...a)>.6};
+
+/* ---------- เครื่องวัด ---------- */
+const parse=d=>({m:d.getUint16(0,true)/10,c:d.getInt16(2,true)/10,ec:d.getUint16(4,true),ph:d.getUint16(6,true)/10,n:d.getUint16(8,true),p:d.getUint16(10,true),k:d.getUint16(12,true)});
+async function ble(){if(!navigator.bluetooth){toast('หน้านี้ต่อ Bluetooth ไม่ได้ ใช้เครื่องจำลองแทนไปก่อน');return}
+ try{const b=await navigator.bluetooth.requestDevice({filters:[{namePrefix:BLE.name}],optionalServices:[BLE.svc]});const g=await b.gatt.connect(),c=await(await g.getPrimaryService(BLE.svc)).getCharacteristic(BLE.chr);
+  b.addEventListener('gattserverdisconnected',()=>{dev=null;U.busy=0;toast('เครื่องวัดหลุดการเชื่อมต่อ');draw()});dev={name:b.name,c,b};toast('เชื่อมต่อแล้ว');draw()}
+ catch(e){toast(e.name=='NotFoundError'?'ยังไม่ได้เลือกเครื่องวัด':e.name=='SecurityError'||e.name=='NotAllowedError'?'หน้านี้ไม่ได้รับอนุญาตให้ใช้ Bluetooth ใช้เครื่องจำลองแทนไปก่อน':'ต่อเครื่องไม่สำเร็จ ลองปิดแล้วเปิดเครื่องวัดใหม่')}}
+const show=v=>KEYS.forEach(k=>{const e=$('#lv-'+k);if(e)e.textContent=fv(k,v[k])});
+async function read(){U.busy=1;draw();
+ if(dev&&!dev.demo){try{const v=parse(await dev.c.readValue());U.reps.push(v)}catch(e){toast('อ่านค่าไม่สำเร็จ ตรวจว่าเข็มจมดินแล้วลองใหม่')}U.busy=0;draw();return}
+ const b={ph:5.6,n:20,p:9,k:52,ec:260,m:28,c:27,...last(plot(S.sel))?.v},j=(x,r)=>x*(1+(Math.random()-.5)*r),v={ph:b.ph+(Math.random()-.5)*.3,n:j(b.n,.2),p:j(b.p,.2),k:j(b.k,.15),ec:j(b.ec,.12),m:j(b.m,.1),c:b.c+Math.random()-.5};
+ let i=0;timer=setInterval(()=>{i++;const w=Math.max(0,1-i/16),o={};KEYS.forEach(k=>o[k]=Math.max(0,v[k]*(1+(Math.random()-.5)*w)));show(o);if(i>18){clearInterval(timer);U.reps.push(v);U.busy=0;draw()}},110)}
+/* หน้าที่ฝังในกรอบ (เช่นลิงก์ claude.ai) ขอตำแหน่งไม่ได้ ต้องเปิดแอปจากเว็บของตัวเอง */
+const canGps=()=>!!navigator.geolocation&&isSecureContext&&(window===window.top||!!document.featurePolicy?.allowsFeature?.('geolocation'));
+const inTH=(a,b)=>a>5&&a<21&&b>97&&b<106;
+function coord(s){s=decodeURIComponent(String(s).replace(/%(?![0-9a-f]{2})/gi,'%25'));let m=/!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/.exec(s);if(m)return[+m[1],+m[2]];
+ m=/(\d+)°\s*(\d+)['′]\s*([\d.]+)["″]?\s*([NS])[\s,+]*(\d+)°\s*(\d+)['′]\s*([\d.]+)["″]?\s*([EW])/i.exec(s);if(m)return[(+m[1]+m[2]/60+m[3]/3600)*(/s/i.test(m[4])?-1:1),(+m[5]+m[6]/60+m[7]/3600)*(/w/i.test(m[8])?-1:1)];
+ m=/(-?\d{1,2}\.\d{3,})\s*[,\s+]\s*(-?\d{1,3}\.\d{3,})/.exec(s);return m?[+m[1],+m[2]]:null}
+/* อ่านพิกัดที่กล้องฝังไว้ในไฟล์ JPEG (EXIF GPS) */
+async function exif(file){try{const d=new DataView(await file.slice(0,262144).arrayBuffer());if(d.getUint16(0)!=0xFFD8)return null;let o=2;while(o<d.byteLength-10){const k=d.getUint16(o),n=d.getUint16(o+2);if(k==0xFFE1&&d.getUint32(o+4)==0x45786966){const t=o+10,le=d.getUint16(t)==0x4949,u2=x=>d.getUint16(x,le),u4=x=>d.getUint32(x,le),find=(i,tag)=>{for(let j=0,c=u2(i);j<c;j++)if(u2(i+2+j*12)==tag)return i+2+j*12};
+  const g=find(t+u4(t+4),0x8825);if(!g)return null;const i=t+u4(g+8),val=(tag,ref,neg)=>{const e=find(i,tag),h=find(i,ref);if(!e||!h)return NaN;const q=t+u4(e+8),x=n=>u4(q+n*8)/(u4(q+n*8+4)||1);return(x(0)+x(1)/60+x(2)/3600)*(String.fromCharCode(d.getUint8(h+8))==neg?-1:1)};const a=val(2,1,'S'),b=val(4,3,'W');return a&&b?[a,b]:null}
+  if((k&0xFF00)!=0xFF00)return null;o+=2+n}}catch(e){}return null}
+function pin(c,src,acc){if(!c)return false;if(!inTH(...c)){toast('พิกัดนี้อยู่นอกประเทศไทย ลองตรวจอีกครั้ง');return false}const p=plot(U.plot);p.lat=c[0];p.lng=c[1];p.gsrc=src;save();draw();toast('บันทึกพิกัดแล้ว');return true}
+function gps(){U.gps=null;const p=plot(S.sel),fb=()=>{if(U.gps)return;U.gps=p.lat?{lat:p.lat,lng:p.lng,src:'ใช้พิกัดเดิมของแปลง เพราะจับ GPS ไม่ได้'}:{none:1,src:'ผลตรวจจะบันทึกโดยไม่มีพิกัด'};if(U.tab=='test'&&U.step==3)draw()};
+ if(!navigator.geolocation)return fb();const w=setTimeout(fb,9000);navigator.geolocation.getCurrentPosition(r=>{clearTimeout(w);U.gps={lat:r.coords.latitude,lng:r.coords.longitude,src:`แม่นยำราว ${f(r.coords.accuracy)} เมตร`};if(U.tab=='test'&&U.step==3)draw()},()=>{clearTimeout(w);fb()},{enableHighAccuracy:true,timeout:8000,maximumAge:0})}
+const small=(src,w)=>{const r=w/Math.max(src.width,src.height),c=document.createElement('canvas');c.width=Math.round(src.width*Math.min(1,r));c.height=Math.round(src.height*Math.min(1,r));c.getContext('2d').drawImage(src,0,0,c.width,c.height);return c};
+async function setPhoto(src,fake){const c=small(src,1024);U.photo=small(src,360).toDataURL('image/jpeg',.72);U.fake=fake;U.blob=await new Promise(r=>c.toBlob(r,'image/jpeg',.85));const q=small(src,24),d=q.getContext('2d').getImageData(0,0,q.width,q.height).data;let r=0,g=0,b=0,n=d.length/4;for(let i=0;i<d.length;i+=4){r+=d[i];g+=d[i+1];b+=d[i+2]}U.rgb=[r/n,g/n,b/n];draw()}
+function fakeSoil(){const c=document.createElement('canvas');c.width=800;c.height=600;const x=c.getContext('2d');x.fillStyle='#9a7350';x.fillRect(0,0,800,600);for(let i=0;i<5200;i++){const s=Math.random()**3*26+2,l=34+Math.random()*30;x.fillStyle=`hsl(${22+Math.random()*10} ${26+Math.random()*14}% ${l}%)`;x.beginPath();x.ellipse(Math.random()*800,Math.random()*600,s,s*.7,Math.random()*3,0,7);x.fill()}return c}
+const colour=([r,g,b])=>{const l=(r*.3+g*.59+b*.11);return l<70?'สีดำคล้ำ':r-b>75?(l<120?'สีน้ำตาลแดง':'สีเหลืองแดง'):r-b>28?(l<110?'สีน้ำตาลเข้ม':'สีน้ำตาลอ่อน'):l>150?'สีเทาซีด':'สีเทา'};
+async function look(v){const base={color:U.rgb?colour(U.rgb):'',note:U.tex?'เนื้อดินจากที่คุณเลือก สีจากภาพถ่าย':'สีจากภาพถ่าย เนื้อดินใช้ข้อมูลเดิมของแปลง'};
+ if(U.fake)return{...base,note:'ภาพตัวอย่าง เนื้อดินใช้ค่าที่เลือกหรือข้อมูลเดิม'};if(!sampler||!U.blob)return base;
+ try{const lim=await sampler.limits();if(!lim.images)return base;const ac=new AbortController();U.ac=ac;const to=setTimeout(()=>ac.abort(),60000);
+  const p=plot(S.sel),r=await sampler.json(`คุณเป็นนักปฐพีวิทยาที่ช่วยเกษตรกรไทยในกาฬสินธุ์ ดูภาพดินที่แนบ พร้อมค่าจากหัววัดในแปลง: ${JSON.stringify(v)} (ph; ec เป็น µS/cm; n p k เป็น mg/kg; m ความชื้น %; c อุณหภูมิ) พืชที่ปลูก ${CROPS[p.crop].name}. ตอบเป็น JSON เท่านั้น: {"isSoil":bool,"texture":"sand|sandyloam|loam|clay","color":"สีดินสั้นๆ ภาษาไทย","note":"สิ่งที่เห็นในภาพที่ทำให้สรุปเนื้อดินแบบนี้ 1 ประโยค และบอกว่ามั่นใจแค่ไหน","advice":"บอกเกษตรกรว่าควรทำอะไรก่อน 1-2 ประโยค ภาษาง่าย ห้ามระบุอัตราปุ๋ยเป็นตัวเลข"}`,{images:[U.blob],signal:ac.signal});clearTimeout(to);
+  if(!r||r.isSoil===false)return{...base,note:'AI ไม่เห็นดินชัดในภาพนี้ จึงใช้เนื้อดินที่เลือกหรือข้อมูลเดิม'};
+  const s=x=>typeof x=='string'?x.slice(0,400):'';return{tex:TEX[r.texture]?r.texture:null,color:s(r.color)||base.color,note:s(r.note),advice:s(r.advice),by:'ai'}}
+ catch(e){return base}}
+async function analyse(){U.step=4;U.an=0;draw(1);const nap=t=>new Promise(r=>setTimeout(r,t)),p=plot(S.sel),v=dev?.demo?avg():fix(avg());KEYS.forEach(k=>v[k]=+v[k].toFixed(P[k].d));await nap(600);U.an=1;draw();const ai=await look(v);U.an=2;draw();await nap(600);
+ const tex=U.tex||ai.tex||p.tex;if(!tex){U.step=3;draw(1);return toast('ยังดูเนื้อดินจากภาพไม่ได้ เลือกเนื้อดินก่อน')}if(ai.by&&U.tex&&ai.tex!=U.tex)ai.note='ใช้เนื้อดินที่คุณเลือก ส่วน AI มองจากภาพว่า: '+ai.note;
+ p.tests.push({t:Date.now(),v,raw:avg(),tex,ai,photo:U.photo,reps:3,gps:U.gps?.none?null:U.gps,demo:!!dev?.demo});p.tex=tex;if(U.gps&&!U.gps.none&&!dev?.demo){p.lat=U.gps.lat;p.lng=U.gps.lng}save();
+ if(U.tab!='test')return;Object.assign(U,{res:{p:p.id,i:p.tests.length-1},seg:'soil',crop:null,open:null,tab:'home',step:1});draw(1);toast('บันทึกผลตรวจแล้ว')}
+function say(){const p=plot(U.res.p),t=p.tests[U.res.i],c=U.crop||p.crop,ev=eff(p,t.v),m=full(ev)?mix(c,ev):null;if(!m)return toast('ใส่ผลวิเคราะห์ดินก่อน');const s=`${p.name} ${headline(t.v)} สำหรับ${CROPS[c].name} ใส่ปุ๋ยต่อไร่ดังนี้ `+[['18 46 0',m.d],[m.un.replace(/-/g,' '),m.u],['0 0 60',m.m]].filter(x=>x[1]>.05).map(x=>`สูตร ${x[0]} ${f(x[1],1)} กิโลกรัม`).join(' ')+' '+amend(ev,t.tex||p.tex,c).map(a=>a[0]).join(' และ ');
+ const y=window.speechSynthesis;if(!y)return toast('เครื่องนี้ยังอ่านออกเสียงไม่ได้');const vo=y.getVoices().find(v=>/^th/i.test(v.lang));if(!vo&&y.getVoices().length)return toast('เครื่องนี้ไม่มีเสียงภาษาไทย ติดตั้งได้ในการตั้งค่าของโทรศัพท์');y.cancel();const u=new SpeechSynthesisUtterance(s);u.lang='th-TH';u.rate=.9;if(vo)u.voice=vo;y.speak(u)}
+function csv(){const q=s=>`"${String(s).replace(/"/g,'""')}"`,o=['ประเภท,แปลง/ค่า,วันที่,pH,อินทรียวัตถุ,N,P,K,EC,ความชื้น,อุณหภูมิ,เนื้อดิน,lat,lng,ค่าจำลอง'];S.plots.forEach(p=>p.tests.forEach(t=>o.push(['ผลตรวจ',q(p.name),new Date(t.t).toLocaleDateString('sv'),...['ph','om',...KEYS.slice(1)].map(k=>t.v[k]==null?'':fv(k,t.v[k])),TEX[t.tex||p.tex],t.gps?.lat??p.lat??'',t.gps?.lng??p.lng??'',t.demo||S.sample?'ใช่':''].join(','))));o.push('','สอบเทียบ,ค่า,จุดที่,เครื่องวัด,แล็บ');for(const k in S.cal)S.cal[k].forEach((r,i)=>o.push(['สอบเทียบ',P[k].s,i+1,...r].join(',')));o.push('','ความพึงพอใจ,คนที่,ข้อ1,ข้อ2,ข้อ3,ข้อ4,ข้อ5');S.survey.forEach((r,i)=>o.push(['ความพึงพอใจ',i+1,...r].join(',')));
+ navigator.clipboard.writeText(o.join('\n')).then(()=>toast('คัดลอกแล้ว วางใน Excel หรือ Google Sheets ได้เลย'),()=>toast('คัดลอกไม่สำเร็จ ลองกดอีกครั้ง'))}
+
+/* ---------- การกด ---------- */
+const A={tab:v=>go(v),test(v){if(v)S.sel=v;if(!S.plots.length){go('plots');U.add=1;draw();return toast('เพิ่มแปลงก่อน แล้วค่อยตรวจดิน')}Object.assign(U,{step:1,reps:[],photo:null,blob:null,rgb:null,fake:0,tex:null,gps:null,live:null});go('test')},
+plot(v){v=plot(v).id;U.plot=v;S.sel=v;U.tab='plots';U.res=null;U.del=0;save();draw(1)},
+back(){if(U.res){U.res=null;return draw(1)}if(U.tab=='test'){if(U.step==4)return;if(U.step=='m'){U.step=1;return draw(1)}if(U.step>1&&!U.busy){U.step--;return draw(1)}return go('home')}if(U.tab=='refs')return go('home');U.plot=null;draw(1)},
+labin(){U.plot=U.res.p;U.res=null;U.tab='plots';draw(1);$('#labf').scrollIntoView({block:'center'});$('#lab-om').focus({preventScroll:true})},dellab(){delete plot(U.plot).lab;save();draw();toast('ลบผลแล็บแล้ว')},
+open(v){const p=plot(S.sel);Object.assign(U,{res:{p:p.id,i:p.tests.length-1},seg:'soil',open:v,crop:null});draw(1);$(`[data-a=ex][data-v=${v}]`)?.scrollIntoView({block:'center'})},
+result(v,d){const p=plot(d.p||S.sel);Object.assign(U,{res:{p:p.id,i:d.i!=null?+d.i:p.tests.length-1},seg:v||'soil',open:null,crop:null});draw(1)},
+seg(v){U.seg=v;draw(1)},ex(v){U.open=U.open==v?null:v;draw()},fert(v){U.crop=v;const t=U.seg!='fert';U.seg='fert';draw(t)},hist(v){U.hist=v;draw()},
+here(){U.loc=1;draw();const id=U.plot,end=()=>{U.loc=0;if(U.tab=='plots'&&U.plot)draw()};navigator.geolocation.getCurrentPosition(g=>{U.loc=0;if(U.plot!=id)return;pin([g.coords.latitude,g.coords.longitude],`จาก GPS แม่นยำราว ${f(g.coords.accuracy)} เมตร`)},e=>{end();toast(e.code==1?'ยังไม่ได้อนุญาตตำแหน่ง เปิดได้ในการตั้งค่าของมือถือ':'จับ GPS ไม่ได้ ลองออกไปที่โล่งแล้วกดใหม่')},{enableHighAccuracy:true,timeout:15000,maximumAge:0})},
+add(){U.add=1;draw();$('#pn').focus()},delp(){if(!U.del){U.del=1;return draw()}S.plots=S.plots.filter(p=>p.id!=U.plot);S.sel=S.plots[0]?.id;save();go('plots');toast('ลบแปลงแล้ว')},
+manual(){U.mf={};U.step='m';draw(1)},refill(){const p=plot(U.res.p),t=p.tests[U.res.i];S.sel=p.id;U.mf={ph:t.v.ph,om:t.v.om??'',p:t.v.p??'',k:t.v.k??'',ec:t.v.ec??'',tex:t.tex,edit:t.t};Object.entries(t.est||{}).forEach(([k,i])=>U.mf['l_'+k]=i);U.res=null;U.tab='test';U.step='m';draw(1)},
+lev(v,d){const l='l_'+d.k;if(U.mf[l]===+v){delete U.mf[l];U.mf[d.k]=''}else{U.mf[d.k]=REP[d.k][+v];U.mf[l]=+v}draw()},mtex(v){U.mf.tex=v;draw()},
+sel(v){S.sel=v;save();draw()},ble,demo(){dev={demo:1,name:'เครื่องจำลอง'};draw()},off(){try{dev.b?.gatt.disconnect()}catch(e){}dev=null;draw()},step(v){U.step=+v;draw(1);if(v==3)gps()},read,redo(){U.reps=[];draw(1)},fake(){setPhoto(fakeSoil(),1)},tex(v){U.tex=U.tex==v?null:v;draw()},analyse,skip(){U.ac?.abort()},say,csv,
+cal(v){U.cal=v;U.ans=[];draw()},delpair(v){S.cal[U.cal].splice(+v,1);save();draw()},rate(v,d){U.ans[+d.q]=+v;draw()},vote(){S.survey.push([...U.ans]);U.ans=[];save();draw();toast('บันทึกแบบประเมินแล้ว')},
+wipe(){if(!U.wipe){U.wipe=1;return draw()}S=blank();try{localStorage.removeItem('roodin_real')}catch(e){}save();go('plots');A.add();toast('ล้างแล้ว เริ่มจากเพิ่มแปลงแรก')},
+/* ดูตัวอย่างโดยไม่แตะข้อมูลจริง: พักข้อมูลจริงไว้แล้วคืนให้ตอนออก */
+reseed(){U.real=JSON.stringify(S);try{localStorage.roodin_real=U.real}catch(e){}S=seed();save();go('home')},unseed(){let d=null;try{d=JSON.parse(U.real||localStorage.roodin_real||'null')}catch(e){}S=d||blank();U.real=null;try{localStorage.removeItem('roodin_real')}catch(e){}save();go('home')}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b&&!b.disabled&&['result','open','plot'].includes(b.dataset.a)&&(b.dataset.a=='plot'?!S.plots.some(p=>p.id==b.dataset.v)&&!S.plots.length:!S.plots.length||!last(plot(b.dataset.p||S.sel)))){go('plots');if(!S.plots.length){U.add=1;draw()}return toast('เพิ่มแปลงและกรอกค่าดินก่อน')}
+ if(b&&!b.disabled)A[b.dataset.a](b.dataset.v,b.dataset)});
+document.addEventListener('input',e=>{const m=/^m-(\w+)$/.exec(e.target.id);if(m){U.mf[m[1]]=e.target.value;delete U.mf['l_'+m[1]];e.target.closest('div')?.querySelectorAll('[data-a=lev]').forEach(b=>b.setAttribute('aria-pressed','false'))}});
+document.addEventListener('submit',e=>{e.preventDefault();if(e.target.id=='manf'){const m=U.mf,p=plot(S.sel),est={};['om','p','k'].forEach(k=>{if(m['l_'+k]!=null)est[k]=m['l_'+k]});
+ const t={t:m.edit||Date.now(),v:{ph:+m.ph},tex:m.tex||p.tex,manual:1};if(!t.tex){toast('เลือกเนื้อดินก่อน');$('[data-a=mtex]').scrollIntoView({block:'center'});return}['om','p','k','ec'].forEach(k=>{if(m[k]!==''&&m[k]!=null)t.v[k]=+m[k]});if(Object.keys(est).length)t.est=est;
+ let i=m.edit?p.tests.findIndex(x=>x.t==m.edit):-1;if(i<0)i=p.tests.push(t)-1;else p.tests[i]=t;p.tex=t.tex;save();Object.assign(U,{res:{p:p.id,i},seg:'soil',crop:null,open:null,tab:'home',step:1});draw(1);toast('บันทึกผลแล้ว')}
+ if(e.target.id=='addf'){const n=$('#pn').value.trim();if(!n)return;const p={id:'p'+Date.now(),name:n,rai:+$('#pr').value||1,crop:$('#pc').value,tests:[]};S.plots.push(p);S.sel=p.id;U.add=0;U.plot=p.id;save();draw(1);toast('เพิ่มแปลงแล้ว')}
+ if(e.target.id=='geof'){const c=coord($('#geo').value);if(!c)toast('อ่านพิกัดไม่ได้ ตัวอย่างที่ใช้ได้ 16.65120, 103.29810');else pin(c,'ใส่พิกัดเอง')}
+ if(e.target.id=='labf'){const q=plot(U.plot);q.lab={om:+$('#lab-om').value,p:+$('#lab-p').value,k:+$('#lab-k').value,t:Date.now()};save();if(q.tests.length){Object.assign(U,{res:{p:q.id,i:q.tests.length-1},seg:'fert',crop:null});draw(1)}else draw();toast('บันทึกแล้ว สูตรปุ๋ยใช้ผลแล็บนี้')}
+ if(e.target.id=='pairf'){S.cal[U.cal].push([+$('#nd').value,+$('#nl').value]);save();draw();$('#nd').focus()}});
+document.addEventListener('change',e=>{const t=e.target,d=t.dataset;if(t.id=='gpic'&&t.files[0]){exif(t.files[0]).then(c=>c?pin(c,'จากรูปที่ถ่ายในแปลง'):toast('รูปนี้ไม่มีพิกัด ลองวางพิกัดแทน'));t.value='';return}
+ if(t.id=='cam'&&t.files[0]){if(!canGps())exif(t.files[0]).then(c=>{if(c&&inTH(...c)&&U.tab=='test'){U.gps={lat:c[0],lng:c[1],src:'พิกัดจากรูปถ่าย'};draw()}});const u=URL.createObjectURL(t.files[0]),m=new Image();m.onload=()=>{setPhoto(m,0);URL.revokeObjectURL(u)};m.onerror=()=>toast('เปิดภาพนี้ไม่ได้ ลองถ่ายใหม่');m.src=u}
+ if(t.id=='spent'){plot(U.plot).spent=t.value?+t.value:null;save()}if(t.id=='uc'){S.useCal=t.checked;save()}if(d.price){S.price[d.price]=+t.value||0;S.priceOk=1;save();const o=$('details')?.open;draw();if(o)$('details').open=true}
+ if(d.pair){const[i,j]=d.pair.split(',');if(t.value===''||(j=='1'&&+t.value<=0)){t.value=S.cal[U.cal][i][j];return}S.cal[U.cal][i][j]=+t.value;save();draw()}});
+$('#reqs').innerHTML=[['test','','วัดค่าจริง 7 ค่า วัดซ้ำจุดละ 3 ครั้ง','ข้อ 4.2 และ 7.2 เชื่อมต่อ Bluetooth ถ่ายภาพดิน จับพิกัด GPS'],['result','crop','แนะนำพืชที่เหมาะกับดิน','ข้อ 6.2 เทียบความต้องการธาตุอาหารของพืชเศรษฐกิจ'],['result','fert','สูตรปุ๋ยและการปรับปรุงดินเฉพาะแปลง','ข้อ 6 คิดเป็นกิโลกรัม กระสอบ และบาท'],['plot','a','ประวัติค่าดินรายแปลง','ข้อ 6 ดูแนวโน้มว่าดินดีขึ้นหรือแย่ลง'],['tab','lab','เทียบผลแล็บและความพึงพอใจ','ข้อ 5 และ 7.3 คำนวณค่าคลาดเคลื่อน r และสมการปรับแก้ให้'],['tab','refs','ข้อมูลอ้างอิงจากหน่วยงาน','ข้อ 6.2 เอกสารที่รองรับอัตราปุ๋ยและเกณฑ์ดิน']].map(r=>`<li><button data-a="${r[0]}" data-v="${r[1]}"><span><b>${r[2]}</b><span class="mut">${r[3]}</span></span>${ic.go}</button></li>`).join('');
+const route=()=>{const h=location.hash.slice(1);return V[h]&&h!='detail'&&h!='result'?h:'home'};
+addEventListener('hashchange',()=>{if(route()!=U.tab)go(route())});
+save();U.tab=route();if(U.tab=='test'&&!S.plots.length)U.tab='home';draw(1);
+}
+</script>
+<script>if("serviceWorker" in navigator)navigator.serviceWorker.register("sw.js").catch(()=>{})</script>
+</body>
+</html>

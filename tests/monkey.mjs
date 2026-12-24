@@ -40,7 +40,7 @@ async function round(seed) {
     await p.waitForTimeout(R() < .1 ? 900 : 25);
     const m = await p.evaluate(() => {
       const v = document.querySelector('#view'), t = document.body.innerText, o = [], w = document.documentElement;
-      const x = t.match(/.{0,30}(undefined|NaN|\bnull\b|\[object|Infinity|\$\{|<b>x).{0,30}/g)?.filter(s => !/<b>x<\/b>/.test(s)); if (x) o.push('ข้อความเพี้ยน: ' + x[0]);
+      const x = t.match(/.{0,30}(undefined|NaN|\bnull\b|\[object|Infinity|\$\{|<b>x).{0,30}/g)?.filter(s => !/<b>x<\/b>/.test(s)); if (x?.length) o.push('ข้อความเพี้ยน: ' + x[0]);
       if (document.querySelector('#view b b, #view h1 b, #view .plot b b')) o.push('โค้ดจากช่องกรอกหลุดออกมาเป็น HTML');
       if (w.scrollWidth > w.clientWidth + 1) o.push('จอล้น ' + (document.querySelector('h1')?.innerText || ''));
       if ((v?.innerText || '').trim().length < 30) o.push('หน้าว่าง');

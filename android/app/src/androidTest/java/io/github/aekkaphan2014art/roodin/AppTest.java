@@ -116,6 +116,8 @@ public class AppTest {
 
     @Test public void c_measureOverBluetoothTakePhotoAnalyse() throws Exception {
         addPlot();
+        js("document.querySelector('#geo').value='16.66120, 103.29810';document.querySelector('#geof').requestSubmit()");
+        until("JSON.parse(localStorage.roodin).plots[0].lat==16.6612", 10);
         tap("#view [data-a=test]");
         tap("[data-a=ble]");
         allow();
@@ -133,6 +135,7 @@ public class AppTest {
         assertEquals("[\"6.5\",\"42\",\"18\",\"65\"]", js("['ph','n','p','k'].map(k=>document.querySelector('#lv-'+k).textContent)"));
         tap("[data-a=step][data-v='3']");
         allow();
+        until("/ห่างจากหมุดของแปลงราว 1\\.1 กม\\./.test(document.querySelector('#gpsr').innerText)", 40);
         tap("label[for=cam]");
         camera();
         until("document.querySelector('label[for=cam] img')", 30);
@@ -144,6 +147,34 @@ public class AppTest {
         SystemClock.sleep(2600);
         shot("5-result");
         assertEquals("[false,6.5,28.4,27.3,true]", js("(t=>[!!t.demo,t.v.ph,+t.raw.m.toFixed(1),+t.raw.c.toFixed(1),t.photo.length>1000])(JSON.parse(localStorage.roodin).plots[0].tests[0])"));
+        assertEquals("หมุดเดิมต้องไม่ถูกทับ", "[16.6612,true]", js("(p=>[p.lat,p.tests[0].gps.lat<16.66])(JSON.parse(localStorage.roodin).plots[0])"));
+        tap("#tabs [data-v=plots]");
+        tap("#view .plot");
+        backup("#view [data-a=backup]");
+        until("JSON.parse(localStorage.roodin).bk>0&&!document.querySelector('#view [data-a=backup]')", 10);
+        shot("8-plot");
+    }
+
+    private static final String ME = "io.github.aekkaphan2014art.roodin";
+
+    private void leave() {
+        long end = SystemClock.uptimeMillis() + 10000;
+        while (ME.equals(dev.getCurrentPackageName()) && SystemClock.uptimeMillis() < end) SystemClock.sleep(200);
+        assertFalse("หน้าเลือกแอปไม่ขึ้น", ME.equals(dev.getCurrentPackageName()));
+        SystemClock.sleep(1000);
+    }
+
+    private void backup(String button) throws Exception {
+        String file = "/sdcard/Download/roodin-" + js("new Date().toLocaleDateString('sv')").replace("\"", "") + ".txt";
+        dev.executeShellCommand("rm -f " + file);
+        tap(button);
+        UiObject2 save = dev.wait(Until.findObject(By.text(Pattern.compile("(?i)save"))), 15000);
+        if (save == null) shot("FAIL-save");
+        assertNotNull(save);
+        save.click();
+        SystemClock.sleep(3000);
+        String out = dev.executeShellCommand("cat " + file);
+        assertTrue(out, out.contains("\"app\":\"roodin\"") && out.contains("นาทดสอบ"));
     }
 
     private void camera() throws Exception {
@@ -173,14 +204,19 @@ public class AppTest {
         tap("[data-a=move]");
         tap("[data-a=mklink]");
         until("document.querySelector('#lk').value.startsWith('https://aekkaphan2014-art.github.io/roodin/?openExternalBrowser=1#d=')", 10);
-        tap("#view [data-a=backup]");
-        UiObject2 save = dev.wait(Until.findObject(By.text(Pattern.compile("(?i)save"))), 15000);
-        if (save == null) shot("FAIL-save");
-        assertNotNull(save);
-        save.click();
+        tap("[data-a=sharelink]");
+        leave();
+        dev.pressBack();
+        until("document.hasFocus()", 10);
+        SystemClock.sleep(1500);
+        assertEquals("ยกเลิกการส่งแล้วต้องไม่จำว่าสำรองแล้ว", "false", js("!!JSON.parse(localStorage.roodin).bk"));
+        tap("[data-a=sharelink]");
+        leave();
+        dev.executeShellCommand("am start -a android.settings.SETTINGS");
         SystemClock.sleep(3000);
-        String out = dev.executeShellCommand("cat /sdcard/Download/roodin-" + js("new Date().toLocaleDateString('sv')").replace("\"", "") + ".txt");
-        assertTrue(out, out.contains("\"app\":\"roodin\"") && out.contains("นาทดสอบ"));
+        for (int i = 0; i < 4 && !ME.equals(dev.getCurrentPackageName()); i++) { dev.pressBack(); SystemClock.sleep(1500); }
+        until("JSON.parse(localStorage.roodin).bk>0", 10);
+        backup("#view [data-a=backup]");
         dev.pressBack();
         until("document.querySelector('[data-a=move]')", 10);
         dev.pressBack();

@@ -40,10 +40,23 @@
     }
   });
 
+  /* Android ไม่บอกว่าผู้ใช้เลือกแอปหรือกดยกเลิก: ถ้าแอปอื่นขึ้นมาบังหน้านี้ถือว่าส่ง ถ้ากลับมาเฉย ๆ ถือว่ายกเลิก
+     หน้าเว็บใช้ผลนี้จำว่าสำรองข้อมูลแล้ว จึงต้องไม่ตอบว่าส่งทั้งที่ยกเลิก */
+  const sent = () => new Promise((ok, no) => {
+    const end = f => { document.removeEventListener('visibilitychange', hid); removeEventListener('focus', foc); f(); };
+    const hid = () => { if (document.hidden) end(ok); };
+    const foc = () => setTimeout(() => { if (!document.hidden) end(() => no(new DOMException('cancelled', 'AbortError'))); }, 800);
+    document.addEventListener('visibilitychange', hid);
+    addEventListener('focus', foc);
+  });
+
   set(navigator, 'canShare', () => true);
   set(navigator, 'share', async o => {
     const f = o.files?.[0];
-    return f ? call('save', { name: f.name, text: await f.text() }) : call('share', { title: o.title || '', url: [o.text, o.url].filter(Boolean).join(' ') });
+    if (f) return call('save', { name: f.name, text: await f.text() });
+    const done = sent();
+    await call('share', { title: o.title || '', url: [o.text, o.url].filter(Boolean).join(' ') });
+    return done;
   });
   set(navigator, 'clipboard', { writeText: text => call('copy', { text }) });
 

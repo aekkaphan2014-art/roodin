@@ -370,7 +370,6 @@ public class MainActivity extends Activity {
             if (!"https".equals(u.getScheme()) && !"http".equals(u.getScheme())) return null;
             String path = u.getPath() == null ? "" : u.getPath(), name = null;
             if (HOST.equals(u.getHost()) && path.startsWith(BASE)) name = path.length() == BASE.length() ? "index.html" : path.substring(BASE.length());
-            else if ("fonts.googleapis.com".equals(u.getHost())) name = "fonts/fonts.css";
             if (name != null) try {
                 byte[] d = asset(name);
                 if (name.equals("index.html"))

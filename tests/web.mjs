@@ -244,6 +244,14 @@ const T = {
     const css = await readFile(join(ROOT, 'index.html'), 'utf8'); assert.doesNotMatch(css.replace(/\/\*.*?\*\//gs, ''), /light-dark\(/);
     const t = await open({ colorScheme: 'dark' }); assert.equal(await t.p.evaluate(() => getComputedStyle(document.body).backgroundColor), 'rgb(20, 32, 26)'); return t;
   },
+  async 'หน้างานวิจัยมีครบ 14 เรื่อง เปิดจากหน้าแรกได้ และแสดงตรงกับพืช'() {
+    const t = await open(); await t.tap('#view [data-a=papers]'); const L = t.p.locator('#view a.rs'); assert.equal(await L.count(), 14);
+    for (const a of await L.all()) { assert.match(await a.getAttribute('href'), /^https:\/\//); assert.equal(await a.getAttribute('target'), '_blank'); }
+    assert.ok(await t.p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await t.tap('[data-a=rtab][data-v=doc]'); assert.equal(await L.count(), 0); await t.tap('[data-a=rtab][data-v=rs]'); assert.equal(await L.count(), 14);
+    for (const [crop, n] of [['rice', 1], ['rice2', 3], ['cassava', 1], ['corn', 2], ['cane', 0]]) { const u = await open(); await u.plot('แปลงวิจัย', '8', '0', crop); await u.soil(); await u.tap('.btn[data-a=seg][data-v=fert]'); assert.equal(await u.p.locator('#view a.rs').count(), n, crop); assert.deepEqual(u.errors, []); await u.c.close(); }
+    return t;
+  },
   async 'เปิดได้ตอนเน็ตช้า เน็ตหลุด และเซิร์ฟเวอร์มีปัญหา'() {
     const t = await open({ url: flaky, sw: 'allow' }); await t.p.waitForFunction(() => navigator.serviceWorker.controller); await t.p.waitForTimeout(300);
     for (const m of ['down', 'error', 'slow']) { net = m; const s = Date.now(); await t.p.reload(); await t.p.waitForSelector('#tabs button', { timeout: 6000 }); assert.ok(Date.now() - s < 5500, m); assert.ok(await t.p.evaluate(() => document.fonts.load('600 16px Anuphan', 'ดิน').then(x => x.length > 0)), m); }

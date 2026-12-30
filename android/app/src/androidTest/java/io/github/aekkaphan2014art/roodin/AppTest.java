@@ -151,7 +151,11 @@ public class AppTest {
         tap("#tabs [data-v=plots]");
         tap("#view .plot");
         backup("#view [data-a=backup]");
-        until("JSON.parse(localStorage.roodin).bk>0&&!document.querySelector('#view [data-a=backup]')", 10);
+        until("JSON.parse(localStorage.roodin).bk>0", 10);
+        /* หน้าเว็บเอาการ์ดเตือนออกเมื่อเปิดหน้าแปลงครั้งถัดไป */
+        tap("#tabs [data-v=plots]");
+        tap("#view .plot");
+        until("!document.querySelector('#view [data-a=backup]')", 10);
         shot("8-plot");
     }
 

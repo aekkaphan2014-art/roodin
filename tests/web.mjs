@@ -252,6 +252,47 @@ const T = {
     for (const [crop, n] of [['rice', 1], ['rice2', 3], ['cassava', 1], ['corn', 2], ['cane', 0]]) { const u = await open(); await u.plot('แปลงวิจัย', '8', '0', crop); await u.soil(); await u.tap('.btn[data-a=seg][data-v=fert]'); assert.equal(await u.p.locator('#view a.rs').count(), n, crop); assert.deepEqual(u.errors, []); await u.c.close(); }
     return t;
   },
+  async 'เทียบรอบก่อน บอกดีขึ้น แย่ลง หรือยังไม่ชัด ทีละค่า'() {
+    const now = Date.now(), R = (d, v, o = {}) => ({ t: now - d * day, v, tex: 'loam', manual: 1, ...o }), one = (tests, o = {}) => ({ v: 1, m2: 1, sel: 'x', price: {}, plots: [{ id: 'x', name: 'ไร่เทียบ', rai: 5, crop: 'cassava', tex: 'loam', tests, ...o }] });
+    const row = async (t, n) => (await t.p.locator('.dif', { hasText: n }).innerText()).replace(/\s+/g, ' ');
+    const look = async (tests, o) => { const t = await open({ init: seeded(one(tests, o)) }); await t.tap('.hero [data-a=cmp]'); return t; };
+    let t = await look([R(365, { ph: 4.6, om: .9, p: 4, k: 70 }), R(0, { ph: 5.2, om: 1, p: 9, k: 40 })]);
+    assert.match(await t.text(), /ดีขึ้นบางค่า แย่ลงบางค่า/); assert.match(await row(t, 'กรด-ด่าง'), /ดีขึ้น จาก 4\.6 เป็น 5\.2/); assert.match(await row(t, 'อินทรียวัตถุ'), /ยังไม่ชัด/); assert.match(await row(t, 'ฟอสฟอรัส'), /ดีขึ้น/); assert.match(await row(t, 'โพแทส'), /แย่ลง/); await t.c.close();
+    /* pH ที่สูงขึ้นจนพ้นช่วงเหมาะไม่ใช่ดีขึ้น และธาตุที่สูงอยู่แล้วลดลงไม่ใช่แย่ลง */
+    t = await look([R(365, { ph: 6, p: 60, k: 200 }), R(0, { ph: 7.4, p: 40, k: 120 })]); assert.match(await row(t, 'กรด-ด่าง'), /แย่ลง/); assert.match(await row(t, 'ฟอสฟอรัส'), /ดีอยู่แล้ว/); assert.match(await row(t, 'โพแทส'), /ดีอยู่แล้ว/); await t.c.close();
+    /* ต่างกันพอดี 0.3 ยังไม่นับ และรอบที่ห่างไม่ถึงเดือนไม่ตัดสิน */
+    t = await look([R(365, { ph: 4.4 }), R(0, { ph: 4.7 })]); assert.match(await row(t, 'กรด-ด่าง'), /ยังไม่ชัด/); await t.c.close();
+    t = await look([R(9, { ph: 4.4 }), R(0, { ph: 5.4 })]); assert.match(await row(t, 'กรด-ด่าง'), /ยังไม่ชัด.*9 วัน/); await t.c.close();
+    /* คนละวิธีวัดไม่เทียบ และความเค็มคนละวิธีไม่เทียบ */
+    t = await look([{ t: now - 200 * day, v: { ph: 5, n: 9, p: 30, k: 90, ec: 300, m: 20, c: 28 }, tex: 'loam', reps: 3 }, R(0, { ph: 6, p: 5, k: 30 })]); assert.match(await t.text(), /ยังเทียบไม่ได้/); assert.match(await row(t, 'ฟอสฟอรัส'), /เทียบไม่ได้/); await t.c.close();
+    t = await look([R(365, { ph: 6, ec: 900, em: 1 }), R(0, { ph: 6, ec: 400, em: 5 })]); assert.match(await row(t, 'ความเค็ม'), /คนละวิธี/); await t.c.close();
+    t = await look([R(365, { ph: 6, ec: 300, em: 5 }), R(0, { ph: 6, ec: 700, em: 5 })]); assert.match(await row(t, 'ความเค็ม'), /แย่ลง/); await t.c.close();
+    /* รู้แค่ระดับ */
+    t = await look([R(365, { ph: 6, p: 9, k: 59 }, { est: { p: 0, k: 0 } }), R(0, { ph: 6, p: 11, k: 110 }, { est: { k: 2 } })]); assert.match(await row(t, 'ฟอสฟอรัส'), /ยังไม่ชัด/); assert.match(await row(t, 'โพแทส'), /ดีขึ้น จาก ระดับต่ำ เป็น ระดับสูง/);
+    return t;
+  },
+  async 'ผลหัววัดคั่นกลางไม่บังผลแล็บรอบก่อน เลือกรอบเทียบเองได้ และย้อนกลับได้'() {
+    const now = Date.now(), R = (d, v) => ({ t: now - d * day, v, tex: 'loam', manual: 1 }), t = await open({ init: seeded({ v: 1, m2: 1, sel: 'x', price: {}, plots: [{ id: 'x', name: 'ไร่', rai: 5, crop: 'cassava', tex: 'loam', tests: [R(700, { ph: 6.4, k: 95 }), R(365, { ph: 4.4, k: 30 }), { t: now - 60 * day, v: { ph: 5, n: 9, p: 30, k: 90, ec: 300, m: 20, c: 28 }, tex: 'loam', reps: 3 }, R(0, { ph: 5.6, k: 60 })] }] }) });
+    await t.tap('.hero [data-a=cmp]'); assert.match(await t.text(), /ดินดีขึ้น/); await t.p.selectOption('#cmpw', String(now - 700 * day)); assert.match(await t.text(), /แย่ลงบางค่า/); await t.p.goBack(); await t.p.waitForTimeout(80); assert.match(await t.text(), /แปลงของฉัน/);
+    await t.tap('.plot'); assert.match(await t.p.locator('#hleg').innerText(), /หัววัด/); await t.tap('[data-a=hist][data-v=k]'); assert.equal(await t.p.locator('#hist polyline').count(), 2); assert.equal(await t.p.locator('#hist rect[width="12"]').count(), 1); return t;
+  },
+  async 'รอบแรกบอกว่าเก็บเป็นค่าตั้งต้น รอบสองที่กรอกจริงขึ้นผลเทียบ'() {
+    const t = await open(); await t.plot('ไร่', '5', '0', 'cassava'); await t.tap('.btn[data-a=manual]'); for (const [k, v] of Object.entries({ ph: '4.5', om: '0.5', p: '4', k: '30', d: new Date(Date.now() - 300 * day).toLocaleDateString('sv') })) await t.p.fill('#m-' + k, v); await t.tap('[data-a=mtex][data-v=loam]'); await t.tap('#manf .btn.g'); assert.match(await t.text(), /เก็บเป็นรอบแรก/); assert.equal(await t.p.locator('.seg [data-v=cmp]').count(), 0);
+    await t.tap('#tabs [data-a=test]'); await t.tap('.btn[data-a=manual]'); for (const [k, v] of Object.entries({ ph: '5.5', om: '0.9', p: '12', k: '70' })) await t.p.fill('#m-' + k, v); await t.tap('#manf .btn.g'); assert.match(await t.text(), /ดินดีขึ้น/); await t.tap('.seg [data-v=cmp]'); assert.equal(await t.p.locator('.dif').count(), 4); assert.equal((await t.state()).plots[0].tests[1].crop, 'cassava');
+    await t.tap('[data-a=tolog]'); await t.p.selectOption('#lg-k', 'lime'); await t.p.fill('#lg-q', '100'); await t.p.fill('#lg-x', '<b>โดโลไมท์</b>'); await t.p.fill('#lg-d', new Date(Date.now() - 100 * day).toLocaleDateString('sv')); await t.tap('#logf .btn'); await t.tap('[data-a=cmp]'); assert.match(await t.text(), /ใส่ปูน <b>โดโลไมท์<\/b> 100 กก\.\/ไร่/); return t;
+  },
+  async 'บันทึกในแปลงไปอีกเครื่องได้ และที่ลบแล้วไม่กลับมา'() {
+    const now = Date.now(), one = o => ({ v: 1, m2: 1, sel: 'x', price: {}, plots: [{ id: 'x', name: 'ไร่', rai: 5, crop: 'cassava', tex: 'loam', mt: now - 1e6, tests: [{ t: now - day, v: { ph: 5 }, tex: 'loam', manual: 1, crop: 'corn' }], ...o }] }), L = i => ({ i, t: now - 5 * day, k: 'fert', q: 10, x: i });
+    const b = await open({ init: seeded(one({ log: [L('l1'), L('l2')] })) }); await b.tap('#tabs [data-v=more]'); await b.tap('[data-a=move]'); await b.tap('[data-a=mklink]'); await b.p.waitForSelector('#lk'); const h = (await b.p.inputValue('#lk')).split('#d=')[1]; await b.c.close();
+    const t = await open({ url: base + '#d=' + h, init: seeded(one({ log: [L('l1'), L('l3')] })) }); await t.tap('.plot,[data-a=take]'); let p = (await t.state()).plots[0]; assert.deepEqual(p.log.map(l => l.i).sort(), ['l1', 'l2', 'l3']); assert.equal(p.tests[0].crop, 'corn');
+    await t.tap('.plot'); await t.tap('[data-a=dellog][data-i=l1]'); await t.p.waitForTimeout(700); await t.tap('[data-a=dellog][data-v="1"]'); await t.p.goto(base + 'manifest.webmanifest'); await t.p.goto(base + '#d=' + h); await t.tap('[data-a=take]'); p = (await t.state()).plots[0]; assert.deepEqual(p.log.map(l => l.i).sort(), ['l2', 'l3']); return t;
+  },
+  async 'วัดรอบใหม่ไม่ย้ายหมุดแปลงเดิม และเตือนเมื่ออยู่ไกลหมุด'() {
+    const t = await open({ init: `if(!localStorage.roodin)localStorage.roodin=${JSON.stringify(JSON.stringify({ v: 1, m2: 1, sel: 'x', price: {}, plots: [{ id: 'x', name: 'ไร่', rai: 5, crop: 'cassava', tex: 'loam', lat: 16.7, lng: 103.3, gsrc: 'ใส่พิกัดเอง', tests: [] }] }))};
+      const dv=new DataView(new ArrayBuffer(14));[300,280,250,55,20,9,50].forEach((x,i)=>dv.setUint16(i*2,x,true));Object.defineProperty(navigator,'bluetooth',{value:{requestDevice:async()=>({name:'RooDin-1',addEventListener(){},gatt:{connect:async()=>({getPrimaryService:async()=>({getCharacteristic:async()=>({readValue:async()=>dv})})}),disconnect(){}}})}})` });
+    await t.tap('#tabs [data-a=test]'); await t.tap('[data-a=ble]'); await t.tap('.btn[data-a=step]'); for (let i = 0; i < 3; i++) await t.tap('[data-a=read]'); await t.tap('.btn[data-a=step]'); await t.p.waitForFunction(() => /ห่างจากหมุดของแปลงราว 5\.6 กม\. ตรวจว่าเลือกแปลงถูก/.test(document.querySelector('#gpsr').innerText));
+    await t.tap('[data-a=analyse]'); await t.p.waitForSelector('[data-a=seg]'); const p = (await t.state()).plots[0]; assert.equal(p.lat, 16.7); assert.equal(p.tests[0].gps.lat, 16.65); assert.equal(p.tests[0].crop, 'cassava'); return t;
+  },
   async 'เปิดได้ตอนเน็ตช้า เน็ตหลุด และเซิร์ฟเวอร์มีปัญหา'() {
     const t = await open({ url: flaky, sw: 'allow' }); await t.p.waitForFunction(() => navigator.serviceWorker.controller); await t.p.waitForTimeout(300);
     for (const m of ['down', 'error', 'slow']) { net = m; const s = Date.now(); await t.p.reload(); await t.p.waitForSelector('#tabs button', { timeout: 6000 }); assert.ok(Date.now() - s < 5500, m); assert.ok(await t.p.evaluate(() => document.fonts.load('600 16px Anuphan', 'ดิน').then(x => x.length > 0)), m); }

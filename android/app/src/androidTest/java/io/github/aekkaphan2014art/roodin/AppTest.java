@@ -189,4 +189,22 @@ public class AppTest {
         dev.pressBack();
         assertTrue("ย้อนกลับจากหน้าแรกแล้วแอปต้องปิด", dev.wait(Until.gone(By.pkg("io.github.aekkaphan2014art.roodin").depth(0)), 8000));
     }
+
+    @Test public void e_researchLinksOpenOutsideAndComeBack() throws Exception {
+        tap("#view [data-a=papers]");
+        until("document.querySelectorAll('#view a.rs').length==14", 10);
+        SystemClock.sleep(1000);
+        shot("6-research");
+        tap("#view a.rs");
+        long end = SystemClock.uptimeMillis() + 20000;
+        String me = "io.github.aekkaphan2014art.roodin";
+        while (me.equals(dev.getCurrentPackageName()) && SystemClock.uptimeMillis() < end) SystemClock.sleep(300);
+        shot("7-link-outside");
+        assertFalse("ลิงก์ต้องเปิดนอกแอป", me.equals(dev.getCurrentPackageName()));
+        for (int i = 0; i < 4 && !me.equals(dev.getCurrentPackageName()); i++) { dev.pressBack(); SystemClock.sleep(2000); }
+        assertEquals("กดย้อนกลับแล้วต้องกลับมาที่แอป", me, dev.getCurrentPackageName());
+        until("document.querySelectorAll('#view a.rs').length==14", 10);
+        dev.pressBack();
+        until("document.querySelector('#tabs [data-v=home]').getAttribute('aria-current')=='page'", 10);
+    }
 }
